@@ -137,8 +137,10 @@ export default function AchievementsScreen({ onBack }: Props) {
             </Text>
           )}
 
-          <View style={styles.comingSoon}>
-            <Text style={styles.name}>More Coming Soon…</Text>
+          <View style={[styles.grid, styles.comingSoonRow]}>
+            <View style={styles.comingSoon}>
+              <Text style={styles.name}>More Coming Soon…</Text>
+            </View>
           </View>
         </View>
       )}
@@ -196,6 +198,17 @@ const styles = StyleSheet.create({
     fontSize: 24,
     color: '#494949',
     marginBottom: 16,
+  },
+  sectionTitle: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    color: '#494949',
+    paddingHorizontal: 18,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  comingSoonRow: {
+    marginTop: 12,
   },
   grid: {
     flexDirection: 'row',
