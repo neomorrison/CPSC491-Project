@@ -28,6 +28,8 @@ export type Medal = {
   id: string;
   name: string;
   description: string;
+  category: 'medal' | 'challenge';
+  xp_reward: number; 
 };
 
 export type EarnedMedal = {
@@ -84,7 +86,7 @@ export async function fetchChallenges(): Promise<ChallengeData> {
 
     supabase
       .from('achievements')
-      .select('id, name, description')
+      .select('id, name, description, category, xp_reward')
       .order('name'),
 
     supabase

@@ -15,6 +15,21 @@ import {
 } from '../lib/challenges';
 import type { ChallengeData } from '../lib/challenges';
 
+import ChallengeCover from '../components/ChallengeCover';
+import MedalArtwork from '../components/MedalArtwork';
+
+// Each background reverses the colors used on its cover's border.
+// Array order is top color, then bottom color.
+const challengeGradients: Record<string, [string, string]> = {
+  breezy: [
+    '#082054', // Temporary: replace with the bright-blue bottom-border hex.
+    '#082054',
+  ],
+  firestarter: ['#FF3117', '#800E00'],
+  expeditionist: ['#EF6006', '#004A4A'],
+  go_getter: ['#FFF71C', '#51A5C5'],
+  harmonious: ['#06C38B', '#004A4A'],
+}; 
 type Props = {
   onBack: () => void;
   onViewMedals: () => void;
@@ -27,6 +42,8 @@ export default function ChallengesScreen({
   const [data, setData] = useState<ChallengeData | null>(null);
   const [index, setIndex] = useState(0);
   const [medalIndex, setMedalIndex] = useState(0);
+    // Automatic and joinable challenges have independent carousel positions.
+  const [questIndex, setQuestIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +73,36 @@ export default function ChallengesScreen({
     };
   }, [reload]);
 
+
+    // Automatic challenge medals share the achievements catalog.
+  // Filter by category rather than hardcoding Firestarter or other names.
+  const quests = data?.medals.filter(
+    item => item.category === 'challenge'
+  ) ?? [];
+
+  // Keep the selected index valid if the catalog changes after a refresh.
+  const currentQuestIndex = quests.length
+    ? questIndex % quests.length
+    : 0;
+
+  const quest = quests[currentQuestIndex];
+
+  // The backend's saved unlock record is the source of truth.
+  const questEarned = Boolean(
+    quest &&
+    data?.earnedMedals.some(
+      item => item.achievement_id === quest.id
+    )
+  );
+
+  function moveQuest(direction: number) {
+    if (quests.length < 2) return;
+
+    setQuestIndex(
+      (currentQuestIndex + direction + quests.length) % quests.length
+    );
+  }
+
   const challenges = data?.challenges ?? [];
   const currentIndex = challenges.length
     ? index % challenges.length
@@ -70,20 +117,24 @@ export default function ChallengesScreen({
   const completed = Boolean(enrollment?.completed_at);
   const enrolled = enrollment?.status === 'active' && !completed;
 
-  const earnedMedals = data
-    ? data.earnedMedals.flatMap(earned => {
-        const medal = data.medals.find(
-          item => item.id === earned.achievement_id
-        );
+  // Browse every regular medal, independently of challenge covers.
+const medals = data?.medals.filter(
+  item => item.category === 'medal'
+) ?? [];
 
-        return medal ? [medal] : [];
-      })
-    : [];
+const currentMedalIndex = medals.length
+  ? medalIndex % medals.length
+  : 0;
 
-  const currentMedalIndex = earnedMedals.length
-    ? medalIndex % earnedMedals.length
-    : 0;
-  const medal = earnedMedals[currentMedalIndex];
+const medal = medals[currentMedalIndex];
+
+// Only saved backend unlocks reveal the actual medal artwork.
+const medalEarned = Boolean(
+  medal &&
+  data?.earnedMedals.some(
+    item => item.achievement_id === medal.id
+  )
+);
 
   async function join() {
     if (!challenge || joiningRef.current || enrolled || completed) {
@@ -133,13 +184,13 @@ export default function ChallengesScreen({
   }
 
   function moveMedal(direction: number) {
-    if (!earnedMedals.length) return;
+  if (medals.length < 2) return;
 
-    setMedalIndex(
-      (currentMedalIndex + direction + earnedMedals.length) %
-        earnedMedals.length
-    );
-  }
+  setMedalIndex(
+    (currentMedalIndex + direction + medals.length) %
+      medals.length
+  );
+}
 
   return (
     <View style={styles.screen}>
@@ -175,108 +226,244 @@ export default function ChallengesScreen({
 
           {data && (
             <>
+
+                          {/* Named challenges unlock automatically.
+                  They are achievement records, not joinable enrollments. */}
               <View style={styles.challengePanel}>
                 <Text style={styles.panelTitle}>Challenges</Text>
+
                 <Text style={styles.subtitle}>
                   An exciting way to stay consistent
                 </Text>
 
-                {challenge ? (
+                {quest ? (
                   <>
                     <View style={styles.carousel}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Previous challenge"
-                        disabled={joining || challenges.length < 2}
-                        onPress={() => moveChallenge(-1)}
+                        accessibilityLabel="Previous automatic challenge"
+                        disabled={quests.length < 2}
+                        onPress={() => moveQuest(-1)}
                         style={styles.arrowButton}
                       >
                         <Text style={styles.arrow}>←</Text>
                       </Pressable>
 
                       <LinearGradient
-                        colors={['#FF72BE', '#FFAA75']}
-                        style={styles.challengeCard}
+                         colors={
+                           challengeGradients[quest.id] ??
+                           ['#006868', '#004A4A']
+                         }
+                         start={{ x: 0.5, y: 0 }}
+                         end={{ x: 0.5, y: 1 }}
+                         style={styles.challengeCard}
                       >
-                        <View style={styles.challengeArtwork} />
+                       {/* Challenge covers remain visible regardless of completion. */}
+                        <ChallengeCover
+                           challengeId={quest.id}
+                           width={110}
+                           height={180}
+                        />
 
-                        <Text style={styles.challengeName}>
-                          {challenge.name}
-                        </Text>
+                       {/* A dark backing keeps light text readable on bright gradients. */}
+                        <View style={styles.questTextPanel}>
+                          <Text style={styles.questName}>
+                             {quest.name}
+                          </Text>
 
-                        <Text style={styles.challengeDescription}>
-                          {challenge.description ||
-                            challengeRequirement(challenge)}
-                        </Text>
+                          <Text style={styles.questDescription}>
+                             {quest.description}
+                          </Text>
 
-                        <Text style={styles.requirement}>
-                          {challengeRequirement(challenge)}
-                        </Text>
-
-                        <Text style={styles.requirement}>
-                          {challenge.xp_reward} XP reward
-                        </Text>
-                      </LinearGradient>
+                          <Text style={styles.questReward}>
+                             {quest.xp_reward} XP reward
+                          </Text>
+                        </View>
+                     </LinearGradient>
 
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Next challenge"
-                        disabled={joining || challenges.length < 2}
-                        onPress={() => moveChallenge(1)}
+                        accessibilityLabel="Next automatic challenge"
+                        disabled={quests.length < 2}
+                        onPress={() => moveQuest(1)}
                         style={styles.arrowButton}
                       >
                         <Text style={styles.arrow}>→</Text>
                       </Pressable>
                     </View>
 
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={joining || enrolled || completed}
-                      onPress={join}
-                      style={[
-                        styles.joinButton,
-                        enrolled && styles.joinedButton,
-                      ]}
-                    >
-                      <Text style={styles.panelTitle}>
-                        {joining
-                          ? 'Joining…'
-                          : completed
-                            ? 'Completed'
-                            : enrolled
-                              ? 'Joined'
-                              : 'Join'}
-                      </Text>
-                    </Pressable>
+                    {/* Display backend unlock status without a Join button.
+                        No numerical progress is invented for these rules. */}
+                    {/* These challenges award XP; their artwork is only a cover. */}
+                  <Text style={styles.panelTitle}>
+                    {questEarned ? 'Completed' : 'Automatically tracked'}
+                  </Text>
 
-                    {enrollment && (
-                      <Text style={styles.progress}>
-                        {enrollment.progress} / {challenge.target}
-                        {'\n'}
-                        {completed
-                          ? 'Challenge completed'
-                          : `Status: ${enrollment.status}`}
-                        {'\n'}
-                        {enrollment.start_date} → {enrollment.end_date}
-                      </Text>
-                    )}
-
-                    <Text style={styles.progress}>
-                      Level {challenge.min_level}+ • {challenge.difficulty}
-                    </Text>
+                  <Text style={styles.progress}>
+                    {questEarned
+                       ? 'Challenge completed.'
+                       : 'Complete the requirements to earn XP.'}
+                  </Text>
                   </>
                 ) : (
                   <Text style={styles.body}>
-                    No challenges are available yet.
+                    No automatic challenges are available yet.
                   </Text>
                 )}
               </View>
 
-              {!!challenges.length && (
+              {!!quests.length && (
                 <Text style={styles.position}>
-                  {currentIndex + 1} / {challenges.length}
+                  {currentQuestIndex + 1} / {quests.length}
                 </Text>
               )}
+
+              {/* Compact daily/weekly challenges keep their real enrollment controls. */}
+<View style={styles.dailyPanel}>
+  <View style={styles.dailyHeader}>
+    <Text style={styles.dailyTitle}>
+      Daily / Weekly Challenges
+    </Text>
+
+    <Text style={styles.dailySubtitle}>
+      An exciting way to stay consistent
+    </Text>
+  </View>
+
+  {challenge ? (
+    <>
+      <View style={styles.carousel}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous daily or weekly challenge"
+          disabled={joining || challenges.length < 2}
+          onPress={() => moveChallenge(-1)}
+          style={styles.arrowButton}
+        >
+          <Text style={styles.arrow}>←</Text>
+        </Pressable>
+
+        <View style={styles.dailyContent}>
+          <View style={styles.dailyNameRow}>
+            {/* Simple placeholder until a final icon is selected. */}
+            <View
+              accessible={false}
+              style={styles.dailyIcon}
+            >
+              <Text style={styles.dailyIconText}>⚡</Text>
+            </View>
+
+            <Text style={styles.dailyName}>
+              {challenge.name}
+            </Text>
+          </View>
+
+          {!!challenge.description && (
+            <Text style={styles.dailyDescription}>
+              {challenge.description}
+            </Text>
+          )}
+
+          <Text style={styles.progress}>
+            {challengeRequirement(challenge)}
+          </Text>
+
+          <Text style={styles.dailyReward}>
+            {challenge.xp_reward} XP reward
+          </Text>
+
+          {enrollment && (
+            <Text style={styles.progress}>
+              {enrollment.progress} / {challenge.target}
+              {'\n'}
+              {completed
+                ? 'Challenge completed'
+                : `Status: ${enrollment.status}`}
+              {'\n'}
+              {enrollment.start_date} → {enrollment.end_date}
+            </Text>
+          )}
+
+          <Text style={styles.progress}>
+            Level {challenge.min_level}+ • {challenge.difficulty}
+          </Text>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next daily or weekly challenge"
+          disabled={joining || challenges.length < 2}
+          onPress={() => moveChallenge(1)}
+          style={styles.arrowButton}
+        >
+          <Text style={styles.arrow}>→</Text>
+        </Pressable>
+      </View>
+
+      {/* The entire footer is the existing Join action. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          completed
+            ? 'Challenge completed'
+            : enrolled
+              ? 'Challenge joined'
+              : `Join ${challenge.name}`
+        }
+        disabled={joining || enrolled || completed}
+        onPress={join}
+        style={styles.dailyFooterButton}
+      >
+        <LinearGradient
+          colors={['#00856F', '#006868']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.dailyFooter}
+        >
+          <Text style={styles.dailyFooterTitle}>
+            {joining
+              ? 'Joining…'
+              : completed
+                ? 'Completed'
+                : enrolled
+                  ? 'Joined'
+                  : 'Join'}
+          </Text>
+
+          <Text style={styles.dailyFooterCaption}>
+            {completed
+              ? 'Challenge complete'
+              : enrolled
+                ? 'Keep going toward your XP reward'
+                : 'Complete this challenge to earn XP'}
+          </Text>
+        </LinearGradient>
+        disabled={medals.length < 2}
+      </Pressable>
+    </>
+  ) : (
+    <Text style={styles.dailyDescription}>
+      No daily or weekly challenges are available yet.
+    </Text>
+  )}
+</View>
+
+{!!challenges.length && (
+  <View
+    accessibilityLabel={`Challenge ${currentIndex + 1} of ${challenges.length}`}
+    style={styles.pagination}
+  >
+    {challenges.map((item, dotIndex) => (
+      <View
+        key={item.id}
+        style={[
+          styles.dot,
+          dotIndex === currentIndex && styles.activeDot,
+        ]}
+      />
+    ))}
+  </View>
+)}
 
               <View style={styles.medalHeading}>
                 <Text style={styles.sectionTitle}>Medals</Text>
@@ -294,36 +481,53 @@ export default function ChallengesScreen({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Previous medal"
-                  disabled={earnedMedals.length < 2}
+                  disabled={medals.length < 2}
                   onPress={() => moveMedal(-1)}
                   style={styles.arrowButton}
                 >
                   <Text style={styles.arrow}>←</Text>
                 </Pressable>
 
+                  {/* Keep the artwork and description inside one medal card.
+                    This opening View matches the closing View below. */}
                 <View style={styles.medalCard}>
-                  <LinearGradient
-                    colors={['#FFAA75', '#FF72BE']}
-                    style={styles.medalArtwork}
-                  />
+  {medal && medalEarned ? (
+    <MedalArtwork
+      medalId={medal.id}
+      width={60}
+      height={60}
+    />
+  ) : (
+    // Unearned medals use a white circle with a centered lock.
+    <View style={styles.lockCircle}>
+      <View accessible={false} style={styles.lockShackle} />
+      <View accessible={false} style={styles.lockBody}>
+        <View style={styles.lockKeyhole} />
+      </View>
+    </View>
+  )}
 
-                  <View style={{ flex: 1, gap: 5 }}>
-                    <Text style={styles.medalName}>
-                      {medal?.name ?? 'Your medal collection'}
-                    </Text>
-                    <Text style={styles.medalDescription}>
-                      {medal?.description ||
-                        (medal
-                          ? 'Earned'
-                          : 'Your earned medals will appear here.')}
-                    </Text>
-                  </View>
-                </View>
+  <View style={{ flex: 1, gap: 5 }}>
+    <Text style={styles.medalName}>
+      {medal?.name ?? 'Medals'}
+    </Text>
+
+    <Text style={styles.medalDescription}>
+      {medal?.description ?? 'No medals are available yet.'}
+    </Text>
+
+    {medal && (
+      <Text style={styles.medalStatus}>
+        {medalEarned ? 'Earned' : 'Not earned yet'}
+      </Text>
+    )}
+  </View>
+</View>
 
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Next medal"
-                  disabled={earnedMedals.length < 2}
+                  disabled={medals.length < 2}
                   onPress={() => moveMedal(1)}
                   style={styles.arrowButton}
                 >
@@ -331,11 +535,20 @@ export default function ChallengesScreen({
                 </Pressable>
               </View>
 
-              {!!earnedMedals.length && (
-                <Text style={styles.position}>
-                  {currentMedalIndex + 1} / {earnedMedals.length}
-                </Text>
-              )}
+              {/* Pagination includes every regular medal. */}
+{!!medals.length && (
+  <View style={styles.pagination}>
+    {medals.map((item, dotIndex) => (
+      <View
+        key={item.id}
+        style={[
+          styles.dot,
+          dotIndex === currentMedalIndex && styles.activeDot,
+        ]}
+      />
+    ))}
+  </View>
+)}
             </>
           )}
         </>
@@ -429,6 +642,37 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 2,
   },
+  // Separate styles keep the main challenge's light text
+// independent of the daily/weekly challenge styles.
+questTextPanel: {
+  alignSelf: 'stretch',
+  paddingHorizontal: 10,
+  paddingVertical: 12,
+  borderRadius: 14,
+  backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  gap: 8,
+},
+questName: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 20,
+  lineHeight: 26,
+  color: '#FFFFFF',
+  textAlign: 'center',
+},
+questDescription: {
+  fontFamily: 'Inter_500Medium',
+  fontSize: 12,
+  lineHeight: 18,
+  color: '#F3F4F6',
+  textAlign: 'center',
+},
+questReward: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 11,
+  lineHeight: 16,
+  color: '#FFFFFF',
+  textAlign: 'center',
+},
   challengeName: {
     fontFamily: 'Inter_600SemiBold',
     fontSize: 20,
@@ -508,6 +752,157 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#727272',
   },
+  // Compact white challenge panel with a full-width action footer.
+dailyPanel: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 20,
+  overflow: 'hidden',
+},
+dailyHeader: {
+  paddingTop: 20,
+  paddingHorizontal: 16,
+  gap: 7,
+},
+dailyTitle: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 18,
+  lineHeight: 24,
+  color: '#494949',
+  textAlign: 'center',
+},
+dailySubtitle: {
+  fontFamily: 'Inter_500Medium',
+  fontSize: 12,
+  lineHeight: 18,
+  color: '#727272',
+  textAlign: 'center',
+},
+dailyContent: {
+  flex: 1,
+  minWidth: 0,
+  paddingVertical: 22,
+  gap: 10,
+},
+dailyNameRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 10,
+  marginBottom: 4,
+},
+dailyIcon: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  backgroundColor: '#B5EDDD',
+  borderWidth: 2,
+  borderColor: '#06C38B',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+dailyIconText: {
+  fontSize: 20,
+},
+dailyName: {
+  flex: 1,
+  minWidth: 0,
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 16,
+  lineHeight: 22,
+  color: '#494949',
+},
+dailyDescription: {
+  fontFamily: 'Inter_400Regular',
+  fontSize: 12,
+  lineHeight: 18,
+  color: '#727272',
+  textAlign: 'center',
+},
+dailyReward: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 12,
+  color: '#006868',
+  textAlign: 'center',
+},
+dailyFooterButton: {
+  alignSelf: 'stretch',
+},
+dailyFooter: {
+  minHeight: 64,
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 4,
+},
+dailyFooterTitle: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 17,
+  color: '#FFFFFF',
+},
+dailyFooterCaption: {
+  fontFamily: 'Inter_400Regular',
+  fontSize: 11,
+  color: '#FFFFFF',
+  textAlign: 'center',
+},
+pagination: {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  justifyContent: 'center',
+  gap: 7,
+  paddingVertical: 7,
+},
+dot: {
+  width: 6,
+  height: 6,
+  borderRadius: 3,
+  backgroundColor: '#CFD8D8',
+},
+activeDot: {
+  backgroundColor: '#006868',
+},
+
+// Draw a simple lock without adding an icon dependency.
+lockCircle: {
+  width: 60,
+  height: 60,
+  borderRadius: 30,
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#E8EEEE',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+lockShackle: {
+  width: 16,
+  height: 15,
+  borderWidth: 2,
+  borderColor: '#727272',
+  borderTopLeftRadius: 8,
+  borderTopRightRadius: 8,
+},
+lockBody: {
+  width: 24,
+  height: 19,
+  marginTop: -3,
+  borderWidth: 2,
+  borderRadius: 4,
+  borderColor: '#727272',
+  backgroundColor: '#FFFFFF',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+lockKeyhole: {
+  width: 3,
+  height: 7,
+  borderRadius: 2,
+  backgroundColor: '#727272',
+},
+medalStatus: {
+  fontFamily: 'Inter_500Medium',
+  fontSize: 10,
+  color: '#006868',
+},
   error: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12,

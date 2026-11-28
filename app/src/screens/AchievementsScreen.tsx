@@ -11,6 +11,7 @@ import {
   fetchChallenges,
 } from '../lib/challenges';
 import type { ChallengeData } from '../lib/challenges';
+import MedalArtwork from '../components/MedalArtwork';
 
 type Props = {
   onBack: () => void;
@@ -21,6 +22,9 @@ export default function AchievementsScreen({ onBack }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  // Start with regular milestones; users can switch to challenge rewards.
+  const [category, setCategory] =
+    useState<'medal' | 'challenge'>('medal');
 
   useEffect(() => {
     let active = true;
@@ -43,6 +47,13 @@ export default function AchievementsScreen({ onBack }: Props) {
       active = false;
     };
   }, [reload]);
+
+
+// Category comes directly from the backend, so renamed rewards need no edits.
+  const visibleMedals = data?.medals.filter(
+    medal => medal.category === category
+  ) ?? [];
+
 
   return (
     <View style={styles.screen}>
@@ -73,15 +84,27 @@ export default function AchievementsScreen({ onBack }: Props) {
           </Pressable>
         </View>
       ) : (
-        <View style={styles.grid}>
-          {data?.medals.map(medal => {
-            const earned = data.earnedMedals.find(
+                <View style={styles.grid}>
+          {visibleMedals.map(medal => {
+            // Each card needs its own medal and earned record.
+            // These variables exist only inside this map callback.
+            const earned = data?.earnedMedals.find(
               item => item.achievement_id === medal.id
             );
 
             return (
               <View key={medal.id} style={styles.card}>
-                <View style={styles.artwork} />
+                {/* Challenge covers belong on the Challenges screen.
+                    Only regular medals display circular medal artwork. */}
+                {medal.category === 'medal' ? (
+                  <MedalArtwork
+                    medalId={medal.id}
+                    width={72}
+                    height={72}
+                  />
+                ) : (
+                  <Text style={styles.status}>Challenge</Text>
+                )}
 
                 <Text style={styles.name}>{medal.name}</Text>
 
@@ -91,14 +114,24 @@ export default function AchievementsScreen({ onBack }: Props) {
                   </Text>
                 )}
 
+                {/* Display the configured reward without granting XP here. */}
+                <Text style={styles.body}>
+                  {medal.xp_reward} XP reward
+                </Text>
+
                 <Text style={styles.status}>
-                  {earned ? 'Earned' : 'Not earned yet'}
+                  {earned
+                    ? medal.category === 'challenge'
+                      ? 'Challenge completed'
+                      : 'Earned'
+                    : 'Not earned yet'}
                 </Text>
               </View>
             );
           })}
 
-          {data?.medals.length === 0 && (
+
+          {visibleMedals.length === 0 && (
             <Text style={styles.body}>
               No medals have been added yet.
             </Text>
@@ -114,6 +147,35 @@ export default function AchievementsScreen({ onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
+
+      // Both categories share the existing compact reward grid.
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#D4E7E7',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedTab: {
+    backgroundColor: '#FFC29E',
+    borderColor: '#FFC29E',
+  },
+  tabText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    color: '#494949',
+    textAlign: 'center',
+  },
   screen: { 
     gap: 12, 
     paddingBottom: 24, 
