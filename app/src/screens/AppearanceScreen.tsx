@@ -41,6 +41,23 @@ type Props = {
 
 type Tab = 'Themes' | 'Avatars' | 'Frames';
 const PREVIEW_ALL_THEMES = true; 
+// Appearance rewards unlock through levels.
+// Starter choices remain available from Level 1.
+const AVATAR_LEVELS: Record<string, number> = {
+  initials: 1,
+  pink: 1,
+  mint: 1,
+  orange: 1,
+  lime: 15,
+  aqua: 20,
+};
+
+const FRAME_LEVELS: Record<string, number> = {
+  minimal: 1,
+  flare: 5,
+  orbit: 10,
+  aurora: 15,
+};
 
 function LockIcon() {
   return (
@@ -144,7 +161,17 @@ export default function AppearanceScreen({
       setError('This theme is still locked.');
       return;
     }
-
+// Check unlocks before writing the selected appearance.
+if (
+  !PREVIEW_ALL_THEMES &&
+  (
+    data.level < AVATAR_LEVELS[avatarId] ||
+    data.level < FRAME_LEVELS[frameId]
+  )
+) {
+  setError('Your selected avatar or frame is still locked.');
+  return;
+}
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -219,18 +246,26 @@ export default function AppearanceScreen({
         </View>
       ) : (
         <>
-          <ProfileCard
-            displayName={displayName}
-            rank={data.rank}
-            level={data.level}
-            xpIntoLevel={data.xpIntoLevel}
-            xpForNextLevel={data.xpForNextLevel}
-            themeId={selected}
-            preview
-            onEditProfile={saveLook}
-            actionLabel={saving ? 'Saving…' : 'Save look'}
-            actionDisabled={saving || !hasChanges}
-          />
+{/* Preview the selected appearance before saving. */}
+<ProfileCard
+  displayName={displayName}
+  rank={data.rank}
+  level={data.level}
+  xpIntoLevel={data.xpIntoLevel}
+  xpForNextLevel={data.xpForNextLevel}
+  themeId={selected}
+  avatar={
+    <ProfileIdentity
+      displayName={displayName}
+      avatarId={avatarId}
+      frameId={frameId}
+    />
+  }
+  preview
+  onEditProfile={saveLook}
+  actionLabel={saving ? 'Saving…' : 'Save look'}
+  actionDisabled={saving || !hasChanges}
+/>
 
           {!!error && (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -355,25 +390,137 @@ export default function AppearanceScreen({
                 </View>
               </>
             ) : (
+              <>
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionTitle}>
                   {tab === 'Avatars'
                     ? 'Pick an avatar'
                     : 'Pick your frame'}
                 </Text>
+
                 <Text style={styles.description}>
-                  Coming soon.
+                  Tap an option to preview, then save your look. 
                 </Text>
+              </View>
+             <View style={styles.grid}>
+    {(tab === 'Avatars' ? AVATARS : FRAMES).map(item => {
+      const minimumLevel =
+        tab === 'Avatars'
+          ? AVATAR_LEVELS[item.id] ?? 1
+          : FRAME_LEVELS[item.id] ?? 1;
+
+      // Use the same development unlock switch as Themes.
+      const locked =
+        !PREVIEW_ALL_THEMES && data.level < minimumLevel;
+
+      const equipped =
+        tab === 'Avatars'
+          ? data.avatarId === item.id
+          : data.frameId === item.id;
+
+      const selectedId =
+        tab === 'Avatars' ? avatarId : frameId;
+
+      const previewing =
+        selectedId === item.id && !equipped;
+
+      return (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          accessibilityLabel={
+            locked
+              ? `${item.name}, unlocks at level ${minimumLevel}`
+              : `${item.name}${equipped ? ', equipped' : ''}`
+          }
+          accessibilityState={{
+            disabled: locked || saving,
+            selected: selectedId === item.id,
+          }}
+          disabled={locked || saving}
+          onPress={() => {
+            if (tab === 'Avatars') {
+              setAvatarId(getAvatar(item.id).id);
+            } else {
+              setFrameId(getFrame(item.id).id);
+            }
+
+            setError('');
+            setMessage('');
+          }}
+          style={[
+            styles.themeTile,
+            previewing && styles.previewingTile,
+          ]}
+        >
+          <View style={styles.rewardPreview}>
+            {/* Show actual catalog colors through the existing renderer. */}
+            <ProfileIdentity
+              displayName={displayName}
+              avatarId={
+                tab === 'Avatars' ? item.id : avatarId
+              }
+              frameId={
+                tab === 'Frames' ? item.id : 'minimal'
+              }
+              size={52}
+            />
+
+            {locked && (
+              <View style={styles.rewardLock}>
+                <LockIcon />
               </View>
             )}
           </View>
-        </>
-      )}
-    </View>
-  );
-}
 
+          {locked && (
+            <Text style={styles.unlockText}>
+              Unlock at Level {minimumLevel}
+            </Text>
+          )}
+
+          <View style={styles.tileCaption}>
+            <Text style={styles.themeName}>{item.name}</Text>
+
+            {!locked && (
+              <Text style={styles.status}>
+                {equipped
+                  ? 'Equipped'
+                  : previewing
+                    ? 'Previewing'
+                    : 'Tap to try'}
+              </Text>
+            )}
+          </View>
+        </Pressable>
+      );
+    })}
+              </View>
+            </>
+          )}
+        </View>
+      </>
+    )}
+  </View>
+);
+}
 const styles = StyleSheet.create({
+
+  // Thumbnail layout for avatar and frame choices.
+rewardPreview: {
+  minHeight: 68,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+rewardLock: {
+  position: 'absolute',
+  width: 32,
+  height: 32,
+  borderRadius: 16,
+  backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
   screen: {
     gap: 20,
     paddingBottom: 12,

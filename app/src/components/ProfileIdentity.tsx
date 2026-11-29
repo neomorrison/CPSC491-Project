@@ -33,7 +33,8 @@ export default function ProfileIdentity({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.24,
+        borderRadius: size / 2,
+        overflow: 'hidden', 
         padding: 4,
       }}
     >
@@ -67,14 +68,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
     padding: 3,
-    borderRadius: 14,
+    borderRadius: 9999,
     overflow: 'hidden',
   },
   avatar: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 9999,
+    overflow: 'hidden', 
   },
   initials: {
     fontFamily: 'Inter_500Medium',

@@ -137,12 +137,13 @@ export default function AchievementsScreen({ onBack }: Props) {
             </Text>
           )}
 
-          <View style={[styles.grid, styles.comingSoonRow]}>
-            <View style={styles.comingSoon}>
-              <Text style={styles.name}>More Coming Soon…</Text>
-            </View>
-          </View>
+          {/* Keep future-content messaging separate from collectible medals. */}
+        <View style={styles.comingSoonRow}>
+           <Text style={styles.comingSoonText}>
+               More medals on the way
+           </Text>
         </View>
+          </View>
       )}
     </View>
   );
@@ -208,7 +209,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   comingSoonRow: {
-    marginTop: 12,
+     width: '100%',
+     marginTop: 12,
+     paddingHorizontal: 16,
+     paddingVertical: 16,
+     borderRadius: 14,
+     backgroundColor: '#FFFFFF',
+     alignItems: 'center',
+     justifyContent: 'center',
   },
   grid: {
     flexDirection: 'row',
@@ -259,5 +267,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     justifyContent: 'flex-end',
   },
+  comingSoonText: {
+  fontFamily: 'Inter_500Medium',
+  fontSize: 12,
+  color: '#727272',
+  textAlign: 'center',
+},
   error: { fontSize: 12, color: '#A32929' },
 });

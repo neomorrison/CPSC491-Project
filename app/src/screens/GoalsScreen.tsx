@@ -8,6 +8,16 @@ import type { ArchivedGoal } from '../lib/archivedGoals';
 import { errorMessage } from '../lib/challenges';
 import { Action, Page, ui } from '../components/AccountUI';
 
+// New forms start empty instead of preselecting a goal.
+function blankTargets(): Record<GoalType, string> {
+  return {
+    workouts_per_week: '',
+    minutes_per_week: '',
+    active_days_per_week: '',
+    streak: '',
+    total_workouts: '',
+  };
+}
 type Tab = 'Active' | 'Completed' | 'Archived';
 export default function GoalsScreen({ onBack }: { onBack: () => void }) {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -19,31 +29,122 @@ export default function GoalsScreen({ onBack }: { onBack: () => void }) {
   const [revision, setRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Goal | null>(null);
-  const [type, setType] = useState<GoalType>('workouts_per_week');
-  const [target, setTarget] = useState('4');
+  // Store an independent value for every goal input.
+const [targets, setTargets] =
+  useState<Record<GoalType, string>>(blankTargets);
   const [name, setName] = useState('');
   const [archiveId, setArchiveId] = useState<string | null>(null);
   const pending = useRef(false);
-  const info = GOAL_TYPES.find(item => item.type === type) ?? GOAL_TYPES[0];
   useEffect(() => {
     let active = true; setLoading(true); setError('');
     Promise.all([fetchGoals(), fetchArchivedGoals()]).then(([g, a]) => { if (active) { setGoals(g); setArchived(a); } }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision]);
   function openForm(goal?: Goal) {
-    setEditing(goal ?? null); setType(goal?.type ?? 'workouts_per_week'); setTarget(String(goal?.target ?? 4)); setName(goal?.name ?? ''); setError(''); setFormOpen(true);
+  const nextTargets = blankTargets();
+
+  // Editing fills only the selected goal's input.
+  if (goal) {
+    nextTargets[goal.type] = String(goal.target);
   }
-  async function save() {
-    if (pending.current) return;
-    const trimmed = target.trim(); const value = Number(trimmed);
-    if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(value) || value < info.min || value > info.max) { setError(`Enter a whole number from ${info.min} to ${info.max}.`); return; }
-    pending.current = true; setBusy(true); setError('');
-    try {
-      if (editing) await changeGoalTarget(editing, value);
-      else await createGoal(type, value, name);
-      setFormOpen(false); setRevision(v => v + 1);
-    } catch (e) { setError(errorMessage(e)); } finally { pending.current = false; setBusy(false); }
+
+  setEditing(goal ?? null);
+  setTargets(nextTargets);
+  setName(goal?.name ?? '');
+  setError('');
+  setFormOpen(true);
+}
+
+async function save() {
+  if (pending.current) return;
+
+  const filled = GOAL_TYPES.filter(option =>
+    (!editing || option.type === editing.type) &&
+    targets[option.type].trim() !== ''
+  );
+
+  if (!filled.length) {
+    setError('Enter at least one target.');
+    return;
   }
+
+  // Validate every input before creating any goals.
+  for (const option of filled) {
+    const text = targets[option.type].trim();
+    const value = Number(text);
+
+    if (
+      !/^\d+$/.test(text) ||
+      !Number.isSafeInteger(value) ||
+      value < option.min ||
+      value > option.max
+    ) {
+      setError(
+        `${option.label}: enter a whole number from ` +
+        `${option.min} to ${option.max}.`
+      );
+      return;
+    }
+  }
+
+  pending.current = true;
+  setBusy(true);
+  setError('');
+
+  let savedCount = 0;
+
+  try {
+    if (editing) {
+      await changeGoalTarget(
+        editing,
+        Number(targets[editing.type].trim())
+      );
+    } else {
+      // Check current saved goals before starting the batch.
+      const currentGoals = await fetchGoals();
+      const duplicate = filled.find(option =>
+        currentGoals.some(goal => goal.type === option.type)
+      );
+
+      if (duplicate) {
+        throw new Error(
+          `You already have a ${duplicate.label} goal. ` +
+          'Leave that field blank or edit the existing goal.'
+        );
+      }
+
+      for (const option of filled) {
+        await createGoal(
+          option.type,
+          Number(targets[option.type].trim()),
+          name
+        );
+
+        savedCount += 1;
+
+        // Clear successful fields so retrying saves only the rest.
+        setTargets(previous => ({
+          ...previous,
+          [option.type]: '',
+        }));
+      }
+    }
+
+    setFormOpen(false);
+    setTab('Active');
+    setRevision(value => value + 1);
+  } catch (caught) {
+    setError(
+      savedCount
+        ? `${savedCount} goal(s) saved. ` +
+          `${errorMessage(caught)} Remaining targets are still filled in.`
+        : errorMessage(caught)
+    );
+  } finally {
+    pending.current = false;
+    setBusy(false);
+  }
+}
   async function archive(id: string) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
@@ -53,19 +154,104 @@ export default function GoalsScreen({ onBack }: { onBack: () => void }) {
   // when the backend starts the next week; no XP is granted in this screen.
   const isDone = (goal: Goal) => goal.doneThisWeek || goal.progress >= goal.target;
   const visible = goals.filter(goal => tab === 'Completed' ? isDone(goal) : !isDone(goal));
-  if (formOpen) return <Page title={editing ? 'Edit goal' : 'New Goal'} eyebrow="Set your target" onBack={() => { if (!busy) { setFormOpen(false); setError(''); } }}>
-    <LinearGradient colors={['#FFC29E', '#F8BCE8']} style={ui.card}>
-      <Text style={ui.name}>Goal type</Text>
-      {GOAL_TYPES.map(option => <Pressable key={option.type} accessibilityRole="button" accessibilityState={{ selected: type === option.type }} disabled={busy || !!editing} onPress={() => { setType(option.type); setTarget(String(option.min)); }} style={[styles.choice, type === option.type && styles.selected]}><Text style={ui.body}>{option.label}</Text></Pressable>)}
-      {!editing && <><Text style={ui.name}>Goal name (optional)</Text><TextInput accessibilityLabel="Goal name" value={name} onChangeText={setName} editable={!busy} maxLength={60} placeholder="My consistency goal" placeholderTextColor="#727272" style={ui.input} /></>}
-      <Text style={ui.name}>{info.weekly ? 'Weekly target' : 'Target'}</Text>
-      <TextInput accessibilityLabel="Goal target" value={target} onChangeText={setTarget} editable={!busy} keyboardType="number-pad" style={ui.input} />
-      <Text style={ui.body}>{info.min}–{info.max} {info.unit}. Only qualifying workouts count.</Text>
-      {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
-      <Action title={busy ? 'Saving…' : editing ? 'Save target' : 'Create goal'} disabled={busy} onPress={() => { void save(); }} />
-    </LinearGradient>
-  </Page>;
-  return <Page title="Goals" eyebrow="What you’re building" onBack={onBack}>
+  if (formOpen) {
+  return (
+    <Page
+      title={editing ? 'Edit goal' : 'New Goal'}
+      eyebrow="Set your target"
+      onBack={() => {
+        if (busy) return;
+        setFormOpen(false);
+        setError('');
+        setRevision(value => value + 1);
+      }}
+    >
+      <LinearGradient
+        colors={['#FFC29E', '#F8BCE8']}
+        style={ui.card}
+      >
+        <Text style={ui.name}>Your targets</Text>
+
+        <Text style={ui.body}>
+          Fill in the goals you want. Leave the others blank.
+        </Text>
+
+        {/* Each goal type has its own numeric input. */}
+        {GOAL_TYPES
+          .filter(option => !editing || option.type === editing.type)
+          .map(option => (
+            <View key={option.type} style={{ gap: 6 }}>
+              <Text style={ui.name}>{option.label}</Text>
+
+              <TextInput
+                accessibilityLabel={option.label}
+                value={targets[option.type]}
+                onChangeText={value =>
+                  setTargets(previous => ({
+                    ...previous,
+                    [option.type]: value,
+                  }))
+                }
+                editable={!busy}
+                keyboardType="number-pad"
+                placeholder={`Enter ${option.unit}`}
+                placeholderTextColor="#727272"
+                style={ui.input}
+              />
+
+              <Text style={ui.body}>
+                {option.min}–{option.max} {option.unit}
+              </Text>
+            </View>
+          ))}
+
+        {!editing && (
+          <>
+            <Text style={ui.name}>Goal name (optional)</Text>
+
+            <TextInput
+              accessibilityLabel="Goal name"
+              value={name}
+              onChangeText={setName}
+              editable={!busy}
+              maxLength={60}
+              placeholder="My consistency goal"
+              placeholderTextColor="#727272"
+              style={ui.input}
+            />
+          </>
+        )}
+
+        <Text style={ui.body}>
+          Each filled target creates a separate goal.
+          Only qualifying workouts count.
+        </Text>
+
+        {!!error && (
+          <Text accessibilityRole="alert" style={ui.error}>
+            {error}
+          </Text>
+        )}
+
+        <Action
+          title={
+            busy
+              ? 'Saving…'
+              : editing
+                ? 'Save target'
+                : 'Create goals'
+          }
+          disabled={busy}
+          onPress={() => { void save(); }}
+        />
+      </LinearGradient>
+    </Page>
+  );
+}
+
+  return <Page title="Goals" 
+  eyebrow="What you’re building" 
+  onBack={onBack}>
     <LinearGradient colors={['#FFAA75', '#F3A7EF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.tabs}>
       {(['Active', 'Completed', 'Archived'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === tab }} onPress={() => setTab(item)} style={[styles.tab, item === tab && styles.activeTab]}><Text style={ui.body}>{item}</Text></Pressable>)}
     </LinearGradient>
