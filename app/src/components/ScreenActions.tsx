@@ -93,14 +93,7 @@ export default function ScreenActions({
     return (
         <View style={styles.container}>
             <View style={styles.actions}>
-                {/* Placeholder for a future action or icon */}
-            <View
-            style={styles.circleContainer}
-            accessible={false}
-            >
-                <GradientRing />
-            </View>
-
+        
             <Pressable
             accessibilityRole="button"
             accessibilityLabel={menuOpen ? 'Close menu' : 'Open menu'}

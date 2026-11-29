@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon';
 import React from "react";
 import type { ReactNode } from "react"; 
 import { useId } from 'react';
@@ -270,7 +271,15 @@ export default function HomeScreen({
             <Text style={styles.shortcutTitle}>Challenges</Text>
 
             <View style={styles.shortcutMiddle}>
-              <View style={styles.iconPlaceholder} />
+              {/* Challenge flag icon. */}
+              <View
+                style={[
+                  styles.iconPlaceholder,
+                  { alignItems: 'center', justifyContent: 'center' },
+                ]}
+              >
+              <AppIcon name="challenge" size={22} />
+            </View>
               <Arrow />
             </View>
 
@@ -291,7 +300,15 @@ export default function HomeScreen({
             <Text style={styles.shortcutTitle}>Medals</Text>
 
             <View style={styles.shortcutMiddle}>
-              <View style={styles.iconPlaceholder} />
+              {/* Medal icon. */}
+            <View
+              style={[
+                styles.iconPlaceholder,
+                { alignItems: 'center', justifyContent: 'center' },
+             ]}
+             >
+               <AppIcon name="medal" size={22} />
+             </View>
               <Arrow />
             </View>
 
@@ -312,9 +329,18 @@ export default function HomeScreen({
             <Text style={styles.shortcutTitle}>Progress</Text>
 
             <View style={styles.shortcutMiddle}>
-              <View style={styles.iconPlaceholder} />
-              <Arrow />
-            </View>
+               {/* Progress icon inside the white circle. */}
+               <View
+                   style={[
+                      styles.iconPlaceholder,
+                      { alignItems: 'center', justifyContent: 'center' },
+                   ]}
+                >
+                   <AppIcon name="progress" size={22} />
+                </View>
+
+                <Arrow />
+              </View>
           </Pressable>
         </View>
 

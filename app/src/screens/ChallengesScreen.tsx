@@ -50,6 +50,8 @@ export default function ChallengesScreen({
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
   const joiningRef = useRef(false);
+  // Web hover feedback for the Join button
+  const [joinHovered, setJoinHovered] = useState(false); 
 
   useEffect(() => {
     let active = true;
@@ -318,24 +320,27 @@ const medalEarned = Boolean(
                 </Text>
               )}
 
-              {/* Compact daily/weekly challenges keep their real enrollment controls. */}
+ {/* Full-width gradient matches the updated daily/weekly mockup. */}
 <View style={styles.dailyPanel}>
-  <View style={styles.dailyHeader}>
+  <LinearGradient
+    colors={['#F3A7EF', '#FFAA75']}
+    start={{ x: 0.5, y: 0 }}
+    end={{ x: 0.5, y: 1 }}
+    style={styles.weeklyGradient}
+  >
     <Text style={styles.dailyTitle}>
       Daily / Weekly Challenges
     </Text>
 
-    <Text style={styles.dailySubtitle}>
+    <Text style={styles.weeklySubtitle}>
       An exciting way to stay consistent
     </Text>
-  </View>
 
-  {challenge ? (
-    <>
-      <View style={styles.carousel}>
+    {challenge ? (
+      <View style={styles.weeklyCarousel}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous daily or weekly challenge"
+          accessibilityLabel="Previous challenge"
           disabled={joining || challenges.length < 2}
           onPress={() => moveChallenge(-1)}
           style={styles.arrowButton}
@@ -343,55 +348,24 @@ const medalEarned = Boolean(
           <Text style={styles.arrow}>←</Text>
         </Pressable>
 
-        <View style={styles.dailyContent}>
-          <View style={styles.dailyNameRow}>
-            {/* Simple placeholder until a final icon is selected. */}
-            <View
-              accessible={false}
-              style={styles.dailyIcon}
-            >
-              <Text style={styles.dailyIconText}>⚡</Text>
-            </View>
-
-            <Text style={styles.dailyName}>
-              {challenge.name}
-            </Text>
-          </View>
-
-          {!!challenge.description && (
-            <Text style={styles.dailyDescription}>
-              {challenge.description}
-            </Text>
-          )}
-
-          <Text style={styles.progress}>
-            {challengeRequirement(challenge)}
+        <View style={styles.weeklyDetails}>
+          <Text style={styles.weeklyName}>
+            {challenge.name}
           </Text>
 
-          <Text style={styles.dailyReward}>
+          <Text style={styles.weeklyDescription}>
+            {challenge.description ||
+              challengeRequirement(challenge)}
+          </Text>
+
+          <Text style={styles.weeklyReward}>
             {challenge.xp_reward} XP reward
-          </Text>
-
-          {enrollment && (
-            <Text style={styles.progress}>
-              {enrollment.progress} / {challenge.target}
-              {'\n'}
-              {completed
-                ? 'Challenge completed'
-                : `Status: ${enrollment.status}`}
-              {'\n'}
-              {enrollment.start_date} → {enrollment.end_date}
-            </Text>
-          )}
-
-          <Text style={styles.progress}>
-            Level {challenge.min_level}+ • {challenge.difficulty}
           </Text>
         </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next daily or weekly challenge"
+          accessibilityLabel="Next challenge"
           disabled={joining || challenges.length < 2}
           onPress={() => moveChallenge(1)}
           style={styles.arrowButton}
@@ -399,54 +373,81 @@ const medalEarned = Boolean(
           <Text style={styles.arrow}>→</Text>
         </Pressable>
       </View>
+    ) : (
+      <Text style={styles.weeklyDescription}>
+        No challenges are available yet.
+      </Text>
+    )}
+  </LinearGradient>
 
-      {/* The entire footer is the existing Join action. */}
+  {challenge && (
+    <View style={styles.weeklyFooter}>
+      {/* Preserve the existing backend enrollment action. */}
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          completed
-            ? 'Challenge completed'
-            : enrolled
-              ? 'Challenge joined'
-              : `Join ${challenge.name}`
-        }
-        disabled={joining || enrolled || completed}
-        onPress={join}
-        style={styles.dailyFooterButton}
-      >
-        <LinearGradient
-          colors={['#00856F', '#006868']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.dailyFooter}
-        >
-          <Text style={styles.dailyFooterTitle}>
-            {joining
-              ? 'Joining…'
-              : completed
-                ? 'Completed'
-                : enrolled
-                  ? 'Joined'
-                  : 'Join'}
+  accessibilityRole="button"
+  accessibilityState={{
+    disabled: joining || enrolled || completed,
+    busy: joining,
+  }}
+  disabled={joining || enrolled || completed}
+  onPress={join}
+  onHoverIn={() => setJoinHovered(true)}
+  onHoverOut={() => setJoinHovered(false)}
+  style={({ pressed }) => [
+    styles.weeklyJoin,
+    joinHovered &&
+      !joining &&
+      !enrolled &&
+      !completed &&
+      styles.weeklyJoinHovered,
+    pressed && styles.weeklyJoinPressed,
+    (joining || enrolled || completed) &&
+      styles.weeklyJoinDisabled,
+  ]}
+>
+  <Text style={styles.weeklyJoinText}>
+    {joining
+      ? 'Joining…'
+      : completed
+        ? 'Completed'
+        : enrolled
+          ? 'Joined'
+          : 'Join challenge'}
+  </Text>
+</Pressable>
+
+      <Text style={styles.progress}>
+        {completed
+          ? 'Challenge completed'
+          : 'Complete this challenge to earn XP'}
+      </Text>
+
+      {/* Show saved progress separately from the challenge description. */}
+      {enrollment && (
+        <>
+          <Text style={styles.weeklyProgress}>
+            {enrollment.progress} / {challenge.target}
           </Text>
 
-          <Text style={styles.dailyFooterCaption}>
-            {completed
-              ? 'Challenge complete'
-              : enrolled
-                ? 'Keep going toward your XP reward'
-                : 'Complete this challenge to earn XP'}
+          <Text style={styles.progress}>
+            {enrollment.start_date} → {enrollment.end_date}
           </Text>
-        </LinearGradient>
-        disabled={medals.length < 2}
-      </Pressable>
-    </>
-  ) : (
-    <Text style={styles.dailyDescription}>
-      No daily or weekly challenges are available yet.
-    </Text>
+
+          {!completed && (
+            <Text style={styles.progress}>
+              Status: {enrollment.status}
+            </Text>
+          )}
+        </>
+      )}
+
+      <Text style={styles.progress}>
+        Level {challenge.min_level}+ • {challenge.difficulty}
+      </Text>
+    </View>
   )}
 </View>
+
 
 {!!challenges.length && (
   <View
@@ -576,6 +577,94 @@ const styles = StyleSheet.create({
     gap: 8, 
     marginBottom: 6, 
   },
+  // The gradient holds the title and challenge;
+// enrollment information stays in the white footer.
+weeklyGradient: {
+  paddingTop: 16,
+  paddingBottom: 14,
+  gap: 8, 
+},
+weeklySubtitle: {
+  fontFamily: 'Inter_500Medium',
+  fontSize: 13,
+  lineHeight: 19,
+  color: '#494949',
+  textAlign: 'center',
+  paddingHorizontal: 16,
+},
+weeklyCarousel: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginTop: 6,
+},
+weeklyDetails: {
+  flex: 1,
+  minWidth: 0,
+  alignItems: 'center',
+  paddingVertical: 14,
+  gap: 12,
+},
+weeklyName: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 20,
+  lineHeight: 27,
+  color: '#494949',
+  textAlign: 'center',
+},
+weeklyDescription: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 13,
+  lineHeight: 20,
+  color: '#FFFFFF',
+  textAlign: 'center',
+  paddingHorizontal: 8,
+},
+weeklyReward: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 12,
+  color: '#494949',
+  textAlign: 'center',
+},
+weeklyFooter: {
+  backgroundColor: '#FFFFFF',
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  alignItems: 'center',
+  gap: 5,
+},
+weeklyJoin: {
+  minHeight: 44,
+  minWidth: 160,
+  paddingHorizontal: 24,
+  paddingVertical: 11,
+  borderRadius: 24,
+  backgroundColor: '#006868',
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginBottom: 4,
+},
+weeklyJoinText: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 14,
+  color: '#FFFFFF',
+},
+// Feedback for mouse hover and touch/click.
+weeklyJoinHovered: {
+  backgroundColor: '#004A4A',
+},
+weeklyJoinPressed: {
+  backgroundColor: '#003D3D',
+  transform: [{ scale: 0.97 }],
+},
+weeklyJoinDisabled: {
+  backgroundColor: '#657D7D',
+},
+weeklyProgress: {
+  fontFamily: 'Inter_600SemiBold',
+  fontSize: 12,
+  color: '#006868',
+  textAlign: 'center',
+},
   eyebrow: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12,

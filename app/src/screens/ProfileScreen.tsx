@@ -15,6 +15,11 @@ import { getProfileTheme } from '../theme/profileThemes';
 import ProfileIdentity from '../components/ProfileIdentity';
 import { fetchAppearance } from '../lib/appearance';
 import { supabase } from '../lib/supabase';
+// New screens use the existing backend services.
+import SettingsScreen from './SettingsScreen';
+import GoalsScreen from './GoalsScreen';
+import AiConnectionsScreen from './AiConnectionsScreen';
+import { fetchGoals } from '../lib/goals';
 import type { AppearanceData } from '../lib/appearance';
 
 export type ProfileEdits = {
@@ -75,6 +80,33 @@ export default function ProfileScreen({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [profileSection, setProfileSection] =
+  useState<'Settings' | 'Goals' | 'AI connections' | null>(null);
+
+const [aiReturnToSettings, setAiReturnToSettings] =
+  useState(false);
+
+const [goalCount, setGoalCount] =
+  useState<number | undefined>(activeGoals);
+
+// Refresh the Profile count when returning from Goals.
+useEffect(() => {
+  if (profileSection !== null) return;
+
+  let active = true;
+
+  fetchGoals()
+    .then(goals => {
+      if (active) setGoalCount(goals.length);
+    })
+    .catch(() => {
+      // Preserve the last known count if this refresh fails.
+    });
+
+  return () => {
+    active = false;
+  };
+}, [profileSection]);
 
   const [equippedAppearance, setEquippedAppearance] =
   useState<AppearanceData | null>(null);
@@ -178,6 +210,40 @@ export default function ProfileScreen({
     .join('')
     .toUpperCase();
 
+    // Keep these destinations inside Profile's existing navigation.
+if (profileSection === 'Settings') {
+  return (
+    <SettingsScreen
+      onBack={() => setProfileSection(null)}
+      onEditProfile={() => {
+        setProfileSection(null);
+        openEditor();
+      }}
+      onAiConnections={() => {
+        setAiReturnToSettings(true);
+        setProfileSection('AI connections');
+      }}
+    />
+  );
+}
+
+if (profileSection === 'Goals') {
+  return (
+    <GoalsScreen onBack={() => setProfileSection(null)} />
+  );
+}
+
+if (profileSection === 'AI connections') {
+  return (
+    <AiConnectionsScreen
+      onBack={() =>
+        setProfileSection(
+          aiReturnToSettings ? 'Settings' : null
+        )
+      }
+    />
+  );
+}
 
     if (appearanceOpen) {
   return (
@@ -400,7 +466,7 @@ export default function ProfileScreen({
 
       <ProfileExtras
          medals={latestMedals}
-         activeGoals={activeGoals}
+         activeGoals={goalCount}
          onOpen={destination => {
            if (destination === 'Appearance') {
              setAppearanceOpen(true);
@@ -412,7 +478,15 @@ export default function ProfileScreen({
              return;
           }
 
-          Alert.alert(destination, 'This section is coming soon.');
+          // Open the new Profile destinations.
+           if (
+               destination === 'Goals' ||
+               destination === 'Settings' ||
+               destination === 'AI connections'
+              ) {
+                 setAiReturnToSettings(false);
+                 setProfileSection(destination);
+                }
         }}
       />
 

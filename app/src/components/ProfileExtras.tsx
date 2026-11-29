@@ -7,6 +7,10 @@ import {
     View, 
 } from 'react-native'; 
 
+import MedalArtwork from './MedalArtwork'; 
+import AppIcon from './AppIcon';
+import type { IconName } from './AppIcon';
+
 // Medal tab under profile 
 type Medal = {
     id: string; 
@@ -89,6 +93,17 @@ export default function ProfileExtras({
         },
     ];
 
+    // Shared icon names for the four Profile links.
+   const profileIcons: Record<
+       'Goals' | 'Appearance' | 'AI connections' | 'Settings',
+       IconName
+  > = {
+     Goals: 'goals',
+     Appearance: 'appearance',
+     'AI connections': 'ai',
+     Settings: 'settings',
+   };
+
     return (
         <View style={styles.container}>
             <View style={styles.achievementSection}>
@@ -121,10 +136,26 @@ export default function ProfileExtras({
                                   key={medal?.id ?? `empty-${index}`}
                                   style={styles.medalBox}
                                 >
-                                  {/* Replace with earned badge artwork later. */}
-                                  <Text style={styles.medalText}>
-                                    {medal?.name ?? 'Not earned yet'}
-                                  </Text>
+                                  {/* Only earned medals reveal their artwork. */}
+{medal ? (
+  <MedalArtwork
+    medalId={medal.id}
+    width={42}
+    height={42}
+  />
+) : (
+  <View style={styles.emptyMedalCircle}>
+    <View accessible={false} style={styles.emptyLockShackle} />
+
+    <View accessible={false} style={styles.emptyLockBody}>
+      <View style={styles.emptyLockKeyhole} />
+    </View>
+  </View>
+)}
+
+<Text style={styles.medalText}>
+  {medal?.name ?? 'Not earned yet'}
+</Text>
                                 </View>
                             ); 
                         })}
@@ -144,15 +175,21 @@ export default function ProfileExtras({
                         pressed && styles.pressed,
                     ]}
                     >
-                        <View
-                           style={[
-                            styles.iconCircle,
-                            {
-                                backgroundColor: row.fill, 
-                                borderColor: row.stroke, 
-                            }, 
-                           ]}
-                           />
+                {/* Match each Profile destination with its outline icon. */}
+                <View
+                   style={[
+                      styles.iconCircle,
+                    {
+                      backgroundColor: row.fill,
+                      borderColor: row.stroke,
+                    },
+                ]}
+              >
+                <AppIcon
+                   name={profileIcons[row.title]}
+                   size={18}
+                />
+              </View>
 
                         <View style={styles.linkText}>
                             <Text style={styles.linkTitle}>
@@ -226,12 +263,14 @@ const styles = StyleSheet.create({
     medalBox: {
         flex: 1, 
         minWidth: 0, 
-        minHeight: 64, 
+        minHeight: 100, 
         borderRadius: 12, 
         backgroundColor: '#FFECE1', 
-        alignItems: 'center', 
-        justifyContent: 'flex-end', 
-        padding: 10, 
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 6,
+        paddingVertical: 14,
+        gap: 12,
     }, 
 
     medalText: {
@@ -256,12 +295,13 @@ const styles = StyleSheet.create({
     }, 
 
     iconCircle: {
-        width: 30, 
-        height: 30, 
-        borderRadius: 15, 
-        borderWidth: 1, 
-    }, 
-
+       width: 30,
+       height: 30,
+       borderRadius: 15,
+       borderWidth: 1,
+       alignItems: 'center',
+       justifyContent: 'center',
+    },
     linkText: {
         flex: 1, 
         minWidth: 0, 
@@ -293,4 +333,38 @@ const styles = StyleSheet.create({
     pressed: {
         opacity: 0.7, 
     },
+    // A white circle and centered lock mark an unearned medal slot.
+emptyMedalCircle: {
+  width: 42,
+  height: 42,
+  borderRadius: 21,
+  backgroundColor: '#FFFFFF',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+emptyLockShackle: {
+  width: 12,
+  height: 11,
+  borderWidth: 2,
+  borderColor: '#727272',
+  borderTopLeftRadius: 6,
+  borderTopRightRadius: 6,
+},
+emptyLockBody: {
+  width: 19,
+  height: 15,
+  marginTop: -2,
+  borderWidth: 2,
+  borderRadius: 3,
+  borderColor: '#727272',
+  backgroundColor: '#FFFFFF',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+emptyLockKeyhole: {
+  width: 3,
+  height: 5,
+  borderRadius: 2,
+  backgroundColor: '#727272',
+},
 }); 
