@@ -50,6 +50,10 @@ export function validateWorkout(input: any, today: string, originalDate?: string
     errors.push("outdoor must be true or false");
   }
 
+  if (input.goodFormReps != null && (!Number.isInteger(input.goodFormReps) || input.goodFormReps < 0 || input.goodFormReps > 200)) {
+    errors.push("goodFormReps must be a whole number from 0 to 200");
+  }
+
   if (input.startedAt != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startedAt)) {
     errors.push("startedAt must be HH:MM");
   }

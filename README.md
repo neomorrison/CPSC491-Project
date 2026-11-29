@@ -19,7 +19,20 @@ There's also an optional AI part. If you want extra help, you can connect an AI 
 
 ## What we need to decide first
 
+<<<<<<< ours
 Right now our proposal kind of describes two different apps. The first half (abstract, features) is the gamified tracker with an optional AI assistant. The Feasibility and Objectives sections talk about using the phone camera to correct your form in real time, plus meal plans.
+=======
+- Sign up, log in, log out, delete account
+- Logging workouts (11 workout types, exercises with sets/reps/weight, outdoor workouts), editing and deleting them
+- XP and levels, worked out on the backend so they can't be faked from the app
+- Streaks with a grace day, so missing one day doesn't reset you
+- Medals that unlock automatically, and challenges you join (harder ones unlock at higher levels)
+- Goals: workouts, minutes or active days per week, a streak target, or total workouts
+- Weekly plan from the AI assistant shows up as Today's Workout on Home
+- Profile customization: avatars and frames that unlock with levels
+- Squat form check: upload a side view video and get reps, depth and back lean for each rep (Google's MediaPipe pose model runs on the device, the video is never uploaded)
+- MCP server so an AI assistant can read your data (only if you allow it) and suggest plans
+>>>>>>> theirs
 
 Doing all of that in one semester is a lot, so here's what we're thinking:
 

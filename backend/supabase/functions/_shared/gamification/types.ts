@@ -47,6 +47,7 @@ export interface WorkoutInput {
   startedAt?: string | null; // "HH:MM", optional
   minutes: number;
   outdoor?: boolean; // the "Outdoors" toggle, optional (false if left out)
+  goodFormReps?: number | null; // full depth reps from the squat form check, optional
   effort?: Effort | null;
   notes?: string | null;
   exercises?: ExerciseInput[];
@@ -57,6 +58,7 @@ export interface WorkoutRecord {
   id?: string; // the workouts table id (edit-workout uses it to leave out the one being changed)
   type?: string; // needed for the medals about workout types (Finding Balance, Go-Getter...)
   outdoor?: boolean;
+  goodFormReps?: number; // only known for the workout being logged right now (not saved)
   date: string;
   minutes: number;
   startedAt?: string | null;

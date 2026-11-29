@@ -17,7 +17,8 @@ export type AchievementRule =
   | { kind: "outdoor"; count: number } // e.g. 12 outdoor workouts
   | { kind: "type_days"; types: string[]; days: number } // e.g. walked on 30 different days
   | { kind: "type_days_in_a_row"; types: string[]; days: number } // e.g. cardio 7 days in a row
-  | { kind: "planned_weeks"; weeks: number }; // met the weekly schedule N weeks in a row
+  | { kind: "planned_weeks"; weeks: number } // met the weekly schedule N weeks in a row
+  | { kind: "good_form"; reps: number }; // N full depth reps in one set, from the squat form check
 
 export interface AchievementDef {
   id: string;
@@ -102,6 +103,15 @@ const RULE_CHECKS: Record<string, RuleCheck> = {
       if (isOutdoor(w)) outdoorWorkouts++;
     }
     return outdoorWorkouts >= rule.count;
+  },
+
+  // the form check only sends this for the workout being logged, so the medal can only
+  // unlock right when that set is logged
+  good_form: function (rule, stats) {
+    for (const w of stats.workouts) {
+      if ((w.goodFormReps ?? 0) >= rule.reps) return true;
+    }
+    return false;
   },
 
   type_days: function (rule, stats) {

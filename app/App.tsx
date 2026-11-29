@@ -9,6 +9,7 @@ import ProgressScreen from './src/screens/ProgressScreen';
 import LogWorkoutScreen from './src/screens/LogWorkoutScreen';
 import ChallengesScreen from './src/screens/ChallengesScreen';
 import AchievementsScreen from './src/screens/AchievementsScreen';
+import FormCheckScreen from './src/screens/FormCheckScreen';
 import AuthGate from './src/components/AuthGate';
 import { supabase } from './src/lib/supabase';
 import {
@@ -93,6 +94,7 @@ function MainApp() {
   | 'Profile'
   | 'Challenges'
   | 'Achievements'
+  | 'FormCheck'
 >('Home');
 
 const [medalsReturn, setMedalsReturn] = useState<
@@ -155,6 +157,9 @@ async function saveProfile(changes: ProfileChanges) {
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [progress, setProgress] = useState<Progress | null>(null);
     const [saving, setSaving] = useState(false);
+    // filled in when the user logs a set from the squat form check
+    const [startExercises, setStartExercises] = useState<{ name: string; sets: number; reps: number }[]>();
+    const [goodFormReps, setGoodFormReps] = useState<number>();
     const [workoutName, setWorkoutName] = useState('');
     const [duration, setDuration] = useState('');
 
@@ -285,6 +290,7 @@ async function saveWorkout(details: {
       intensity: details.intensity,
       exercises: details.exercises,
       notes: details.notes,
+      goodFormReps,
     });
 
     const lines: string[] = [];
@@ -297,6 +303,8 @@ async function saveWorkout(details: {
 
     setWorkoutName('');
     setDuration('');
+    setStartExercises(undefined);
+    setGoodFormReps(undefined);
     setScreen('Home');
     await refreshData();
   } catch (error) {
@@ -527,6 +535,21 @@ if (profileError) {
     onDurationChange={setDuration}
     onSave={saveWorkout}
     onBack={() => setScreen('Home')}
+    startExercises={startExercises}
+    key={startExercises ? 'from-form-check' : 'new'}
+    onFormCheck={() => setScreen('FormCheck')}
+  />
+)}
+
+{screen === 'FormCheck' && (
+  <FormCheckScreen
+    onBack={() => setScreen('Workouts')}
+    onLogSet={result => {
+      setWorkoutName('Squats');
+      setStartExercises([{ name: 'Squat', sets: 1, reps: result.reps.length }]);
+      setGoodFormReps(result.deepReps);
+      setScreen('Log');
+    }}
   />
 )}
 
@@ -538,6 +561,8 @@ if (profileError) {
     <Text style={styles.caption}>
       Your recent workout activity
     </Text>
+
+    {button('Check my squat form', () => setScreen('FormCheck'))}
 
     {workouts.length === 0 ? (
       <View style={styles.card}>
@@ -635,7 +660,9 @@ if (profileError) {
       ? 'Home'
       : screen === 'Achievements'
         ? 'Profile'
-        : screen
+        : screen === 'FormCheck'
+          ? 'Workouts'
+          : screen
   }
   onSelect={setScreen}
 />

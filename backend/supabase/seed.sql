@@ -10,6 +10,7 @@ insert into public.achievements (id, name, description, category, rule, xp_rewar
   ('streak_12',       'On Fire',         'Reach a 12 day streak',                           'medal',     '{"kind":"streak","days":12}', 75),
   ('early_bird',      'Early Bird',      'Log a workout that starts before 8am',            'medal',     '{"kind":"early_bird","count":1,"beforeHour":8}', 25),
   ('fresh_air',       'Fresh Air',       'Log your first outdoor workout',                  'medal',     '{"kind":"outdoor","count":1}', 25),
+  ('good_form',       'Good Form',       'Hit 5 full depth squats in one set (form check)', 'medal',     '{"kind":"good_form","reps":5}', 50),
   ('finding_balance', 'Finding Balance', 'Log your first yoga or pilates workout',          'medal',     '{"kind":"workout_type","types":["yoga","pilates"],"count":1}', 25),
   -- challenge medals
   ('firestarter',     'Firestarter',     'Meet your planned schedule 3 weeks in a row',     'challenge', '{"kind":"planned_weeks","weeks":3}', 150),

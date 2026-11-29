@@ -55,6 +55,7 @@ export function processWorkout(workout: WorkoutInput, ctx: WorkoutContext): Work
   const newRecord: WorkoutRecord = {
     type: workout.type,
     outdoor: workout.outdoor === true,
+    goodFormReps: workout.goodFormReps ?? undefined,
     date: workout.date,
     minutes: workout.minutes,
     startedAt: workout.startedAt ?? null,

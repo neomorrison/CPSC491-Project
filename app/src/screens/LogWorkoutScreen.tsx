@@ -46,6 +46,9 @@ type LogWorkoutScreenProps = {
   }) => void;
   
  onBack: () => void;
+  // from the squat form check: the set to fill in, and a way to get there
+  startExercises?: { name: string; sets: number; reps: number }[];
+  onFormCheck?: () => void;
 };
 
 export default function LogWorkoutScreen({
@@ -55,6 +58,8 @@ export default function LogWorkoutScreen({
   onDurationChange,
   onSave,
   onBack,
+  startExercises,
+  onFormCheck,
 }: LogWorkoutScreenProps) {
 
 const [workoutType, setWorkoutType] = useState<WorkoutType>('Strength');
@@ -86,7 +91,15 @@ type ExerciseEntry = {
   weight: string;
 };
 
-const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
+const [exercises, setExercises] = useState<ExerciseEntry[]>(() =>
+  (startExercises ?? []).map((exercise, index) => ({
+    id: index + 1,
+    name: exercise.name,
+    sets: String(exercise.sets),
+    reps: String(exercise.reps),
+    weight: '',
+  }))
+);
 
 const addExercise = () => {
   setExercises(previous => [
@@ -148,6 +161,11 @@ const handleSave = () => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Log Workout</Text>
+      {onFormCheck && !startExercises && (
+        <Pressable accessibilityRole="button" onPress={onFormCheck} hitSlop={8}>
+          <Text style={styles.formCheckLink}>Doing squats? Check your form from a video →</Text>
+        </Pressable>
+      )}
         <Text style={styles.label}>Workout type</Text>
         <View style={styles.typeGrid}>
           {WORKOUT_TYPES.map((type) => (
@@ -311,6 +329,7 @@ const handleSave = () => {
 }
 
 const styles = StyleSheet.create({
+  formCheckLink: { fontFamily: 'Inter_600SemiBold', fontSize: 13, color: '#006868', marginBottom: 4 },
   container: {
     backgroundColor: '#FFFFFF',
     padding: 16,

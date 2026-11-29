@@ -66,6 +66,7 @@ export function cleanWorkout(input: WorkoutInput): WorkoutInput {
     startedAt: input.startedAt ?? null,
     minutes: input.minutes,
     outdoor: input.outdoor === true,
+    goodFormReps: input.goodFormReps ?? null,
     effort: input.effort ?? null,
     notes: input.notes ?? null,
     exercises: exercises,
