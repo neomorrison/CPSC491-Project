@@ -20,7 +20,9 @@ import type { ProfileChanges } from './src/lib/profile';
 import {
   fetchProgress,
   fetchWorkouts,
+  editWorkout,
   logWorkout,
+  deleteWorkout,
   nextFrameUnlockXp,
   WorkoutRejected,
 } from './src/lib/workouts';
@@ -153,6 +155,7 @@ async function saveProfile(changes: ProfileChanges) {
   await refreshData();
 }
     const [workouts, setWorkouts] = useState<Workout[]>([]);
+    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
     const [progress, setProgress] = useState<Progress | null>(null);
     const [saving, setSaving] = useState(false);
     const [workoutName, setWorkoutName] = useState('');
@@ -237,10 +240,11 @@ async function saveWorkout(details: {
     );
     return;
   }
-  const dateMatch =
-    /^(\d{4})-(\d{2})-(\d{2})$/.exec(details.date);
 
+  const dateMatch =
+  /^(\d{4})-(\d{2})-(\d{2})$/.exec(details.date);
   if (!dateMatch) {
+
     notify('Invalid date', 'Use MM/DD/YYYY format.');
     return;
   }
@@ -281,30 +285,80 @@ async function saveWorkout(details: {
   if (saving) return;
   setSaving(true);
 
-  try {
-    const reward = await logWorkout({
-      title: finalWorkoutName,
-      minutes,
-      date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-      workoutType: details.workoutType,
-      outdoor: details.outdoor,
-      intensity: details.intensity,
-      exercises: details.exercises,
-      notes: details.notes,
-    });
+try {
+  const workoutData = {
+    title: finalWorkoutName,
+    minutes,
+    date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    workoutType: details.workoutType,
+    outdoor: details.outdoor,
+    intensity: details.intensity,
+    exercises: details.exercises,
+    notes: details.notes,
+  };
+
+  if (editingWorkout) {
+    // Update the existing workout
+    const result = await editWorkout(
+      editingWorkout.id,
+      workoutData
+    );
+
+    const xpMessage =
+      result.xpChange > 0
+        ? `+${result.xpChange} XP`
+        : result.xpChange < 0
+          ? `${Math.abs(result.xpChange)} XP removed`
+          : 'No XP change';
+
+    notify(
+      'Workout updated',
+      `${finalWorkoutName} was updated.\n\n` +
+      `${xpMessage}\n` +
+      `Total XP: ${result.totalXp}\n` +
+      `Level: ${result.level}\n` +
+      `Current streak: ${result.streak} days`
+    );
+  } else {
+    // Save a brand-new workout
+    const reward = await logWorkout(workoutData);
 
     const lines: string[] = [];
-    if (reward.earnedXp) lines.push(`+${reward.xpGained} XP`);
-    else lines.push('Saved. Workouts earn XP when they are 10+ minutes, up to 2 a day.');
-    if (reward.leveledUp) lines.push(`You reached level ${reward.level}!`);
-    if (reward.streak > 0) lines.push(`Streak: ${reward.streak} day${reward.streak === 1 ? '' : 's'}`);
-    if (reward.newAchievements.length > 0) lines.push('New badge unlocked!');
-    notify(reward.leveledUp ? 'Level up!' : 'Workout saved', lines.join('\n'));
 
-    setWorkoutName('');
-    setDuration('');
-    setScreen('Home');
-    await refreshData();
+    if (reward.earnedXp) {
+      lines.push(`+${reward.xpGained} XP`);
+    } else {
+      lines.push(
+        'Saved. Workouts earn XP when they are 10+ minutes, up to 2 a day.'
+      );
+    }
+
+    if (reward.leveledUp) {
+      lines.push(`You reached level ${reward.level}!`);
+    }
+
+    if (reward.streak > 0) {
+      lines.push(
+        `Streak: ${reward.streak} day${reward.streak === 1 ? '' : 's'}`
+      );
+    }
+
+    if (reward.newAchievements.length > 0) {
+      lines.push('New badge unlocked!');
+    }
+
+    notify(
+      reward.leveledUp ? 'Level up!' : 'Workout saved',
+      lines.join('\n')
+    );
+  }
+
+  await refreshData();
+
+  setEditingWorkout(null);
+  setWorkoutName('');
+  setDuration('');
+  setScreen('Workouts');
   } catch (error) {
     if (error instanceof WorkoutRejected) {
       notify('Check workout', error.details.length > 0 ? error.details.join('\n') : error.message);
@@ -314,6 +368,83 @@ async function saveWorkout(details: {
   } finally {
     setSaving(false);
   }
+}
+
+async function handleDeleteWorkout(workout: Workout) {
+  const performDelete = async () => {
+    if (saving) return;
+
+    setSaving(true);
+
+try {
+  const result = await deleteWorkout(workout.id);
+
+  await refreshData();
+
+  const xpMessage =
+    result.xpChange < 0
+      ? `${Math.abs(result.xpChange)} XP removed`
+      : result.xpChange > 0
+        ? `+${result.xpChange} XP`
+        : 'No XP change';
+
+  notify(
+    'Workout deleted',
+    `${workout.name} was deleted.\n\n` +
+    `${xpMessage}\n` +
+    `Total XP: ${result.totalXp}\n` +
+    `Level: ${result.level}\n` +
+    `Current streak: ${result.streak} days`
+  );
+}
+    catch (error) {
+      notify(
+        'Delete failed',
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete workout.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (Platform.OS === 'web') {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${workout.name}"? This cannot be undone.`
+    );
+
+    if (confirmed) {
+      await performDelete();
+    }
+  } else {
+    Alert.alert(
+      'Delete Workout',
+      `Are you sure you want to delete "${workout.name}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void performDelete();
+          },
+        },
+      ]
+    );
+  }
+}
+  function handleEditWorkout(workout: Workout) {
+    setEditingWorkout(workout);
+    setWorkoutName(workout.name);
+    setDuration(String(workout.minutes));
+    setScreen('Log');
+}
+function handleNewWorkout() {
+  setEditingWorkout(null);
+  setWorkoutName('');
+  setDuration('');
+  setScreen('Log');
 }
     const button = (label: string, action: () => void) => <Pressable accessibilityRole="button"
       onPress={action} style ={styles.primaryButton}><Text style={styles.buttonText}>{label}</Text></Pressable>;
@@ -531,6 +662,8 @@ if (profileError) {
 
 {screen === 'Log' && (
   <LogWorkoutScreen
+    key={editingWorkout?.id ?? 'new-workout'}
+    editingWorkout={editingWorkout}
     workoutName={workoutName}
     duration={duration}
     onWorkoutNameChange={setWorkoutName}
@@ -559,7 +692,7 @@ if (profileError) {
           Start your fitness journey by logging your first workout!
         </Text>
 
-        {button('Log Your First Workout', () => setScreen('Log'))}
+        {button('Log Your First Workout', handleNewWorkout)}
       </View>
     ) : (
       [...workouts].reverse().map((workout) => (
@@ -629,12 +762,65 @@ if (profileError) {
             </View>
           )}
 
-        </View>
+{/* EDIT WORKOUT BUTTON */}
+<Pressable
+  accessibilityRole="button"
+  accessibilityLabel={`Edit ${workout.name}`}
+  disabled={saving}
+  onPress={() => handleEditWorkout(workout)}
+  style={{
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#028A8A',
+    alignItems: 'center',
+    opacity: saving ? 0.5 : 1,
+  }}
+>
+  <Text
+    style={{
+      color: '#028A8A',
+      fontWeight: '600',
+    }}
+  >
+    Edit Workout
+  </Text>
+</Pressable>
+
+{/* DELETE WORKOUT BUTTON */}
+<Pressable
+  accessibilityRole="button"
+  accessibilityLabel={`Delete ${workout.name}`}
+  disabled={saving}
+  onPress={() => {
+    void handleDeleteWorkout(workout);
+  }}
+  style={{
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#B42318',
+    alignItems: 'center',
+    opacity: saving ? 0.5 : 1,
+  }}
+>
+  <Text
+    style={{
+      color: '#B42318',
+      fontWeight: '600',
+    }}
+  >
+    Delete Workout
+  </Text>
+</Pressable>
+</View>
       ))
     )}
 
     {workouts.length > 0 &&
-      button('+ Log Another Workout', () => setScreen('Log'))}
+     button('+ Log Another Workout', handleNewWorkout)}
   </View>
 )}
 
@@ -647,7 +833,14 @@ if (profileError) {
         ? 'Profile'
         : screen
   }
-  onSelect={setScreen}
+  onSelect={(destination) => {
+    if (destination === 'Log') {
+      handleNewWorkout();
+    } else {
+      setScreen(destination);
+    }
+  }}
+
 />
 </View>
  );

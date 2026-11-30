@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,10 @@ import {
   StyleSheet,
   Switch,
 } from 'react-native';
-import type { WorkoutType } from '../lib/workouts';
-
+  import type {
+    WorkoutType,
+    SavedWorkout,
+  } from '../lib/workouts';
 // every type the backend accepts. The medals use them, for example
 // Finding Balance needs a yoga or pilates workout and Breezy needs walks
 const WORKOUT_TYPES: WorkoutType[] = [
@@ -28,6 +30,7 @@ const WORKOUT_TYPES: WorkoutType[] = [
 type LogWorkoutScreenProps = {
   workoutName: string;
   duration: string;
+  editingWorkout?: SavedWorkout | null;
   onWorkoutNameChange: (value: string) => void;
   onDurationChange: (value: string) => void;
   onSave: (details: {
@@ -51,6 +54,7 @@ type LogWorkoutScreenProps = {
 export default function LogWorkoutScreen({
   workoutName,
   duration,
+  editingWorkout,
   onWorkoutNameChange,
   onDurationChange,
   onSave,
@@ -88,6 +92,31 @@ type ExerciseEntry = {
 
 const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
 
+useEffect(() => {
+  if (!editingWorkout) return;
+
+  setWorkoutType(editingWorkout.workoutType ?? 'Strength');
+  setOutdoor(editingWorkout.outdoor ?? false);
+  setIntensity(editingWorkout.intensity ?? 'Moderate');
+
+  const [year, month, day] = editingWorkout.date.split('-');
+  setWorkoutDate(`${month}/${day}/${year}`);
+
+  setNotes(editingWorkout.notes ?? '');
+
+  setExercises(
+    (editingWorkout.exercises ?? []).map(exercise => ({
+      id: exercise.id,
+      name: exercise.name,
+      sets: String(exercise.sets),
+      reps: String(exercise.reps),
+      weight: String(exercise.weight),
+    }))
+  );
+
+  onWorkoutNameChange(editingWorkout.name);
+  onDurationChange(String(editingWorkout.minutes));
+}, [editingWorkout]);
 const addExercise = () => {
   setExercises(previous => [
     ...previous,
@@ -147,7 +176,9 @@ const handleSave = () => {
   };
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Log Workout</Text>
+     <Text style={styles.title}>
+      {editingWorkout ? 'Edit Workout' : 'Log Workout'}
+      </Text>
         <Text style={styles.label}>Workout type</Text>
         <View style={styles.typeGrid}>
           {WORKOUT_TYPES.map((type) => (
@@ -304,7 +335,10 @@ const handleSave = () => {
   style={[styles.input, styles.notesInput]}
 />
 
-    <Pressable style={styles.button} onPress={handleSave}>        <Text style={styles.buttonText}>Save Workout</Text>
+<Pressable style={styles.button} onPress={handleSave}>
+    <Text style={styles.buttonText}>
+    {editingWorkout ? 'Save Changes' : 'Save Workout'}
+      </Text>
       </Pressable>
   
       <Pressable style={styles.backButton} onPress={onBack}>
