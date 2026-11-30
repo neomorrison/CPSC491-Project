@@ -9,6 +9,7 @@ import ProgressScreen from './src/screens/ProgressScreen';
 import LogWorkoutScreen from './src/screens/LogWorkoutScreen';
 import ChallengesScreen from './src/screens/ChallengesScreen';
 import AchievementsScreen from './src/screens/AchievementsScreen';
+import FormCheckScreen from './src/screens/FormCheckScreen';
 import AuthGate from './src/components/AuthGate';
 import { supabase } from './src/lib/supabase';
 import {
@@ -97,6 +98,7 @@ function MainApp() {
   | 'Profile'
   | 'Challenges'
   | 'Achievements'
+  | 'FormCheck'
 >('Home');
 
 const [medalsReturn, setMedalsReturn] = useState<
@@ -161,6 +163,9 @@ async function saveProfile(changes: ProfileChanges) {
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
+    // filled in when the user logs a set from the squat form check
+    const [startExercises, setStartExercises] = useState<{ name: string; sets: number; reps: number }[]>();
+    const [goodFormReps, setGoodFormReps] = useState<number>();
     const [workoutName, setWorkoutName] = useState('');
     const [duration, setDuration] = useState('');
 
@@ -300,6 +305,8 @@ try {
     intensity: details.intensity,
     exercises: details.exercises,
     notes: details.notes,
+    // reps from the squat form check, only for a new workout
+    goodFormReps: editingWorkout ? undefined : goodFormReps,
   };
 
   if (editingWorkout) {
@@ -363,6 +370,8 @@ try {
   setEditingWorkout(null);
   setWorkoutName('');
   setDuration('');
+  setStartExercises(undefined);
+  setGoodFormReps(undefined);
   setScreen('Workouts');
   } catch (error) {
     if (error instanceof WorkoutRejected) {
@@ -441,12 +450,16 @@ try {
 }
   function handleEditWorkout(workout: Workout) {
     setEditingWorkout(workout);
+    setStartExercises(undefined);
+    setGoodFormReps(undefined);
     setWorkoutName(workout.name);
     setDuration(String(workout.minutes));
     setScreen('Log');
 }
 function handleNewWorkout() {
   setEditingWorkout(null);
+  setStartExercises(undefined);
+  setGoodFormReps(undefined);
   setWorkoutName('');
   setDuration('');
   setScreen('Log');
@@ -669,7 +682,7 @@ if (profileError) {
 
 {screen === 'Log' && (
   <LogWorkoutScreen
-    key={editingWorkout?.id ?? 'new-workout'}
+    key={editingWorkout?.id ?? (startExercises ? 'from-form-check' : 'new-workout')}
     editingWorkout={editingWorkout}
     workoutName={workoutName}
     duration={duration}
@@ -677,6 +690,20 @@ if (profileError) {
     onDurationChange={setDuration}
     onSave={saveWorkout}
     onBack={() => setScreen('Home')}
+    startExercises={startExercises}
+    onFormCheck={() => setScreen('FormCheck')}
+  />
+)}
+
+{screen === 'FormCheck' && (
+  <FormCheckScreen
+    onBack={() => setScreen('Workouts')}
+    onLogSet={result => {
+      setWorkoutName('Squats');
+      setStartExercises([{ name: 'Squat', sets: 1, reps: result.reps.length }]);
+      setGoodFormReps(result.deepReps);
+      setScreen('Log');
+    }}
   />
 )}
 
@@ -688,6 +715,8 @@ if (profileError) {
     <Text style={styles.caption}>
       Your recent workout activity
     </Text>
+
+    {button('Check my squat form', () => setScreen('FormCheck'))}
 
     {workouts.length === 0 ? (
       <View style={styles.card}>
@@ -838,7 +867,9 @@ if (profileError) {
       ? 'Home'
       : screen === 'Achievements'
         ? 'Profile'
-        : screen
+        : screen === 'FormCheck'
+          ? 'Workouts'
+          : screen
   }
   onSelect={(destination) => {
     if (destination === 'Log') {

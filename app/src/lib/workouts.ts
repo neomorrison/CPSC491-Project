@@ -55,6 +55,7 @@ export type NewWorkout = {
   date: string; // YYYY-MM-DD
   workoutType: WorkoutType;
   outdoor?: boolean; // the "Outdoors" toggle. Hikes count as outdoor either way
+  goodFormReps?: number; // full depth reps, when the set came from the squat form check
   intensity: Intensity;
   exercises: { name: string; sets: number; reps: number; weight: number }[];
   notes: string;
@@ -256,6 +257,7 @@ function toBackend(workout: NewWorkout) {
     date: workout.date,
     minutes: workout.minutes,
     outdoor: workout.outdoor === true,
+    goodFormReps: workout.goodFormReps ?? null,
     effort: INTENSITY_TO_DB[workout.intensity],
     notes: workout.notes.trim() || null,
     exercises: workout.exercises.map(exercise => ({

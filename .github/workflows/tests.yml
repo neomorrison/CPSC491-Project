@@ -1,4 +1,4 @@
-# Runs the backend tests and type checks the app on every pull request
+# Runs the backend and app tests and type checks on every pull request
 name: Tests
 
 on:
@@ -36,4 +36,5 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npx tsc --noEmit

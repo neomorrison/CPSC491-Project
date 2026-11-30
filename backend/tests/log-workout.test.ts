@@ -152,6 +152,7 @@ describe("log-workout", () => {
       startedAt: null,
       minutes: 30,
       outdoor: false,
+      goodFormReps: null,
       effort: null,
       notes: null,
       exercises: [{ name: "Squats", sets: 3, reps: 10, seconds: null, weightLb: null }],
