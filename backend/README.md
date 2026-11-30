@@ -22,6 +22,7 @@ supabase/functions/
   log-workout/              saves a workout and everything it earns
   edit-workout/             edits or deletes a workout and redoes the rewards
   save-plan/                saves a workout plan suggested by an AI assistant (limits.ts has the extra safety rules)
+  mcp/                      the hosted MCP server AI assistants connect to with OAuth (tools are in _shared/mcp/)
   daily-streaks/            rebuilds every user's streak and expires finished challenges
   delete-account/           deletes the user and all their data
 tests/                      unit tests (vitest)
@@ -255,6 +256,25 @@ The safety checks are in two places:
 | beginner (also used when the user hasn't set a level) | 4 | 180 |
 | some | 5 | 300 |
 | experienced | 6 | 480 |
+
+### mcp
+
+The hosted MCP server. An AI assistant connects to `/functions/v1/mcp` and the user approves it
+on the consent screen in the app (`/oauth/consent`). See `mcp-server/README.md` for how to
+connect one.
+
+- A request with no token gets `401` and a pointer to the project's OAuth server.
+- A request with the user's OAuth token gets a database client that acts as that user, so RLS
+  applies to everything the tools read.
+- Plans go through the same code as `save-plan` (`save-plan/handler.ts` and `deps.ts`), run in
+  the same process, so the permission check, safety checks and weekly limit are identical.
+- `verify_jwt` is off for this function in `config.toml`, because it has to answer requests
+  that have no token yet. The function checks the token itself.
+- It needs the project's JWT signing keys to be asymmetric (ES256 or RS256) and Supabase CLI
+  2.117.0 or newer to deploy.
+
+`node scripts/mcp-check.mjs <address>` checks a deployed server's sign-in answers. The tools
+are tested in `tests/mcp-hosted.test.ts`.
 
 ### delete-account
 

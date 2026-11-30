@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["supabase/functions/_shared/gamification/**/*.ts", "tests/**/*.ts"]
+  "include": ["supabase/functions/_shared/gamification/**/*.ts", "supabase/functions/_shared/mcp/**/*.ts", "tests/**/*.ts"]
 }

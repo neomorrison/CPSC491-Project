@@ -1,7 +1,7 @@
 // Functions that load what the gamification engine needs from the database.
 // Keeping all the queries here means the edge functions don't have to know table/column names.
 
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.0";
 import type {
   AchievementDef,
   ChallengeDef,

@@ -45,12 +45,52 @@ the safety checks. The server turns its answers into messages the assistant can 
 
 - There is no tool that logs workouts, gives XP, changes streaks, or deletes anything.
 - Reading and creating plans are separate permissions. Each one is off until the user turns it on.
-- The server signs in as the user with their own app email and password, so the database
-  security rules still apply. There is no service role key in this project.
+- Every query runs as the signed-in user, so the database security rules still apply.
 - The read permission is checked by this server before every read tool. The plan permission
   is checked by `save-plan`.
 
-## Setup
+## Two ways it runs
+
+The tools are written once, in `backend/supabase/functions/_shared/mcp/`, and used by both.
+
+| | Hosted (what users connect to) | Local (development and tests) |
+|---|---|---|
+| Where | Supabase Edge Function `mcp` | This folder, started on your computer |
+| Login | OAuth: the user approves the assistant on the consent screen in our app | An app email and password in `.env` |
+| Talks over | HTTP | stdio |
+
+## Connecting an assistant (hosted)
+
+The address is `https://<project-ref>.supabase.co/functions/v1/mcp`.
+
+| Assistant | Where to add the address |
+|---|---|
+| Claude | Settings > Connectors > Add custom connector |
+| Claude Code | `claude mcp add --transport http fitness <address>` |
+| ChatGPT | Settings > Connectors, with developer mode on |
+
+What happens next:
+
+1. The assistant asks the server how to sign in, and is pointed at our Supabase project.
+2. The user's browser opens the app at `/oauth/consent`. They sign in if they aren't already.
+3. The consent screen shows which assistant is asking and the two permission switches. The
+   user taps Allow.
+4. The browser goes back to the assistant, which is now connected. It never sees the password.
+
+The user can turn the switches off again in the app under Profile > AI connections.
+
+Project setup this depends on (Supabase dashboard): Authentication > OAuth Server turned on
+with dynamic apps allowed and the authorization path `/oauth/consent`, the Site URL set to
+where the app is hosted, and JWT signing keys using an asymmetric key (ES256 or RS256).
+Deploying needs Supabase CLI 2.117.0 or newer: `npx supabase functions deploy mcp`.
+
+To check a deployed server without an assistant:
+
+```
+node ../backend/scripts/mcp-check.mjs https://<project-ref>.supabase.co/functions/v1/mcp
+```
+
+## Local setup
 
 You need Node 20.12 or newer.
 
@@ -67,7 +107,7 @@ cp .env.example .env    # then fill in the four values
 | `FITNESS_EMAIL` | The app account to sign in as |
 | `FITNESS_PASSWORD` | That account's password |
 
-The password stays in `.env` on the user's own computer. The assistant never sees it.
+This login is for development only. Real users connect to the hosted server with OAuth.
 
 ## Tests
 
@@ -86,10 +126,10 @@ To test against a real local database, start local Supabase and serve the backen
 npx tsx scripts/smoke-test.ts <API_URL> <ANON_KEY>
 ```
 
-## Connecting an assistant
+## Running the local server in an assistant app
 
-The server talks over stdio, so the assistant app starts it. For Claude Desktop, add this to
-`claude_desktop_config.json` (use the full path to this folder):
+The local server talks over stdio, so the assistant app starts it. For Claude Desktop, add this
+to `claude_desktop_config.json` (use the full path to this folder):
 
 ```json
 {
@@ -105,11 +145,19 @@ The server talks over stdio, so the assistant app starts it. For Claude Desktop,
 ## Files
 
 ```
-src/index.ts      starts the server over stdio
-src/server.ts     registers the seven tools and the weekly_review prompt
-src/tools.ts      what each tool does. No MCP or database code, so it is easy to test
-src/supabase.ts   signs in and reads the data
-src/data.ts       the types shared by the files above
+backend/supabase/functions/_shared/mcp/
+  register.ts       the seven tools and the weekly_review prompt: names, descriptions, inputs
+  tools.ts          what each tool does. No MCP or database code, so it is easy to test
+  supabase-data.ts  reads the user's data from Supabase
+  data.ts           the types shared by the files above
+  hosted.ts         builds the request handler for the hosted server
+backend/supabase/functions/mcp/index.ts   the hosted server: OAuth check, then the shared tools
+
+mcp-server/src/
+  index.ts      starts the local server over stdio
+  server.ts     the local server, using the shared tools
+  supabase.ts   the local email and password login
+  data.ts, tools.ts   re-export the shared files
 ```
 
 Diagrams: [architecture](../docs/diagrams/1-architecture.png), [assistant creates a plan](../docs/diagrams/5-assistant-plan-sequence.png)

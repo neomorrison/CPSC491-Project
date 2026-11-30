@@ -1,7 +1,7 @@
 // Loads a UserData for log-workout and edit-workout. It reads with the user's own
 // token, so the database security rules (RLS) make sure we only get their rows.
 
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.0";
 import {
   loadAchievements,
   loadChallenges,
