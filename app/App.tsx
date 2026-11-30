@@ -27,6 +27,8 @@ import {
   WorkoutRejected,
 } from './src/lib/workouts';
 import type { Progress, SavedWorkout, WorkoutType } from './src/lib/workouts';
+import { fetchTodaysPlan } from './src/lib/plans';
+import type { TodaysPlan } from './src/lib/plans';
 
 // The font for the whole app 
 import { useFonts, Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold} from '@expo-google-fonts/inter';
@@ -157,6 +159,7 @@ async function saveProfile(changes: ProfileChanges) {
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
     const [progress, setProgress] = useState<Progress | null>(null);
+    const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
     const [workoutName, setWorkoutName] = useState('');
     const [duration, setDuration] = useState('');
@@ -164,12 +167,14 @@ async function saveProfile(changes: ProfileChanges) {
     // XP, level, streak and workout history all come from the backend
     async function refreshData() {
       try {
-        const [nextProgress, nextWorkouts] = await Promise.all([
+        const [nextProgress, nextWorkouts, nextPlan] = await Promise.all([
           fetchProgress(),
           fetchWorkouts(),
+          fetchTodaysPlan(),
         ]);
         setProgress(nextProgress);
         setWorkouts(nextWorkouts);
+        setTodaysPlan(nextPlan);
       } catch (error) {
         notify(
           'Could not load your progress',
@@ -538,6 +543,8 @@ if (profileError) {
   <HomeScreen
     displayName={profile.displayName}
     challengesCompleted={progress?.challengesCompleted ?? 0}
+    challengesTotal={progress?.challengesTotal}
+    plan={todaysPlan}
     medalsEarned={medals}
     medalsTotal={progress?.medalsTotal}
     workoutsLoggedToday={

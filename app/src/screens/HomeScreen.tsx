@@ -12,8 +12,8 @@ type WorkoutPlan = {
     name: string; 
     day: number; 
     totalDays: number; 
-    moves: number; 
-    sets: number; 
+    moves?: number; 
+    sets?: number; 
     minutes: number; 
 }; 
 
@@ -345,10 +345,12 @@ export default function HomeScreen({
 
         {/* Today's workout plan, or an empty state. */}
         <View style={styles.workoutCard}>
-          <GradientDayLabel
-            day={plan?.day}
-            totalDays={plan?.totalDays}
-          />
+          {plan && (
+            <GradientDayLabel
+              day={plan?.day}
+              totalDays={plan?.totalDays}
+            />
+          )}
 
           <View style={styles.workoutDetails}>
             <Text
@@ -362,11 +364,13 @@ export default function HomeScreen({
 
             {plan && (
               <View style={styles.chips}>
+                {plan.moves !== undefined && plan.sets !== undefined && (
                 <View style={styles.movesChip}>
                   <Text style={styles.movesText}>
                     {plan.moves} moves · {plan.sets} sets
                   </Text>
                 </View>
+                )}
 
                 <View style={styles.minutesChip}>
                   <Text style={styles.minutesText}>

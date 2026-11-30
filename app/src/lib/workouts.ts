@@ -45,7 +45,8 @@ export type Progress = {
   latestMedals: { id: string; name: string }[]; // the 3 most recent, newest first
   activeGoals: number;
   weeklyGoalXp?: number; // XP for hitting the weekly goal, only if they set one
-  challengesCompleted: number;
+  challengesCompleted: number; // how many different challenges they've finished
+  challengesTotal: number;
 };
 
 export type NewWorkout = {
@@ -144,7 +145,7 @@ export function rankFor(level: number): string {
 export async function fetchProgress(): Promise<Progress> {
   const userId = await signedInUserId();
 
-  const [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals] = await Promise.all([
+  const [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals, allChallenges] = await Promise.all([
     supabase.from('user_progress').select('total_xp, level').eq('user_id', userId).maybeSingle(),
     supabase.from('streaks').select('current_streak, best_streak').eq('user_id', userId).maybeSingle(),
     supabase.from('profiles').select('planned_days').eq('id', userId).single(),
@@ -158,7 +159,7 @@ export async function fetchProgress(): Promise<Progress> {
     supabase.from('user_achievements').select('achievement_id', { count: 'exact', head: true }).eq('user_id', userId),
     supabase
       .from('user_challenges')
-      .select('challenge_id', { count: 'exact', head: true })
+      .select('challenge_id')
       .eq('user_id', userId)
       .eq('status', 'completed'),
     supabase.from('achievements').select('id', { count: 'exact', head: true }),
@@ -173,9 +174,10 @@ export async function fetchProgress(): Promise<Progress> {
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
       .eq('status', 'active'),
+    supabase.from('challenges').select('id', { count: 'exact', head: true }).eq('active', true),
   ]);
 
-  for (const result of [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals]) {
+  for (const result of [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals, allChallenges]) {
     if (result.error) throw result.error;
   }
 
@@ -204,7 +206,9 @@ export async function fetchProgress(): Promise<Progress> {
     }),
     activeGoals: goals.count ?? 0,
     weeklyGoalXp: goal.data ? WEEKLY_GOAL_XP : undefined,
-    challengesCompleted: challenges.count ?? 0,
+    // you can join a challenge again after finishing it, so count each one once
+    challengesCompleted: new Set((challenges.data ?? []).map(row => row.challenge_id)).size,
+    challengesTotal: allChallenges.count ?? 0,
   };
 }
 
