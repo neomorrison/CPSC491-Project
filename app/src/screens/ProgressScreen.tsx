@@ -17,6 +17,10 @@ type ProgressScreenProps = {
     totalMinutes: number;
     streak: number;
     workoutDates: string[];
+    workouts: {
+      date: string;
+      minutes: number;
+    }[];
   };
   
   export default function ProgressScreen({
@@ -29,6 +33,7 @@ type ProgressScreenProps = {
       totalMinutes,
       streak,
       workoutDates,
+      workouts,
   }: ProgressScreenProps) {
 
 const today = new Date();
@@ -59,6 +64,22 @@ const weekDays = Array.from({ length: 7 }, (_, index) => {
 });
 
 const activeDates = new Set(workoutDates);
+
+      const weeklyMinutes = weekDays.map(day => {
+        const minutes = workouts
+          .filter(workout => workout.date === day.key)
+          .reduce((total, workout) => total + workout.minutes, 0);
+
+        return {
+          ...day,
+          minutes,
+        };
+      });
+
+      const maxMinutes = Math.max(
+        1,
+        ...weeklyMinutes.map(day => day.minutes)
+      );
     return (
     <View style={styles.container}>
       <Text style={styles.title}>Your Progress</Text>
@@ -101,6 +122,8 @@ const activeDates = new Set(workoutDates);
   until Level {level + 1}
 </Text>
 
+</View>
+
 <View style={styles.statsCard}>
   <Text style={styles.levelText}>Workout Statistics</Text>
 
@@ -120,8 +143,6 @@ const activeDates = new Set(workoutDates);
       </View>
     ))}
   </View>
-</View>
-
 </View>
 
 {/* WORKOUT STREAK CALENDAR */}
@@ -158,6 +179,47 @@ const activeDates = new Set(workoutDates);
               {completed ? '✓' : '·'}
             </Text>
           </View>
+        </View>
+      );
+    })}
+  </View>
+</View>
+
+{/* WEEKLY WORKOUT MINUTES CHART */}
+<View style={styles.chartCard}>
+  <Text style={styles.levelText}>
+    Weekly Workout Minutes
+  </Text>
+
+  <Text style={styles.subtitle}>
+    Minutes exercised each day this week
+  </Text>
+
+  <View style={styles.chartRow}>
+    {weeklyMinutes.map(day => {
+      const barHeight =
+        day.minutes > 0
+          ? Math.max(8, (day.minutes / maxMinutes) * 140)
+          : 0;
+
+      return (
+        <View key={day.key} style={styles.chartColumn}>
+          <Text style={styles.chartValue}>
+            {day.minutes}
+          </Text>
+
+          <View style={styles.chartBarArea}>
+            <View
+              style={[
+                styles.chartBar,
+                { height: barHeight },
+              ]}
+            />
+          </View>
+
+          <Text style={styles.chartLabel}>
+            {day.label}
+          </Text>
         </View>
       );
     })}
@@ -295,5 +357,50 @@ calendarNumber: {
 calendarCheck: {
   fontSize: 13,
   color: '#087F80',
+},
+
+chartCard: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 18,
+  padding: 16,
+  gap: 12,
+  marginTop: 8,
+},
+
+chartRow: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'flex-end',
+  gap: 4,
+},
+
+chartColumn: {
+  flex: 1,
+  alignItems: 'center',
+  gap: 6,
+},
+
+chartValue: {
+  fontSize: 11,
+  color: '#526666',
+},
+
+chartBarArea: {
+  height: 140,
+  width: '100%',
+  justifyContent: 'flex-end',
+  alignItems: 'center',
+},
+
+chartBar: {
+  width: '65%',
+  backgroundColor: '#028A8A',
+  borderTopLeftRadius: 6,
+  borderTopRightRadius: 6,
+},
+
+chartLabel: {
+  fontSize: 11,
+  color: '#526666',
 },
 });

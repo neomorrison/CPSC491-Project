@@ -77,8 +77,7 @@ function WorkoutRing() {
         <Svg 
         width={100}
         height={100}
-        viewBox=" 0 0 100 100"
-        accessible={false}
+        viewBox="0 0 100 100"
     > 
         <Defs>
             <SvgGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -102,8 +101,7 @@ function WorkoutRing() {
                 outerLength * (1 - arcFraction), 
             ]}
             strokeLinecap="round"
-            rotation={-90}
-            origin="50, 50"
+            transform="rotate(-90 50 50)"
             />
 
             {/* Inner ring */}
@@ -119,8 +117,7 @@ function WorkoutRing() {
                 innerLength * (1 - arcFraction), 
             ]}
             strokeLinecap="round"
-            rotation={-90}
-            origin="50, 50"
+            transform="rotate(-90 50 50)"
             />
         </Svg>
     ); 

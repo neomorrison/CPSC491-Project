@@ -11,7 +11,30 @@ const paths: Record<IconName, string> = {
   settings: 'M9 3h6l.5 3 2 1 2.8-1 3 5-2.3 2v2l2.3 2-3 5-2.8-1-2 1-.5 3H9l-.5-3-2-1-2.8 1-3-5L3 15v-2L.7 11l3-5 2.8 1 2-1Z M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
   profile: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-3a8 5 0 0 1 16 0v3',
 };
-// Small vector icons stay crisp without adding an icon package or PNG assets.
-export default function AppIcon({ name, size = 22, color = '#006868' }: { name: IconName; size?: number; color?: string }) {
-  return <Svg width={size} height={size} viewBox={name === 'settings' ? '-2 0 28 28' : '0 0 24 24'} accessible={false}><Path d={paths[name]} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
+
+export default function AppIcon({
+  name,
+  size = 22,
+  color = '#006868',
+}: {
+  name: IconName;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox={name === 'settings' ? '-2 0 28 28' : '0 0 24 24'}
+    >
+      <Path
+        d={paths[name]}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
 }
