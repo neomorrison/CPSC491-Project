@@ -37,7 +37,19 @@ export type Goal = {
   progress: number; // this week for weekly goals, so far for milestones
   doneThisWeek: boolean; // weekly goals only
   weekly: boolean;
+  groupId: string | null; // targets saved together as one goal share this
 };
+
+// One goal as the user sees it: a name and one or more targets.
+// Old goals made one at a time are a group of one.
+export type GoalGroup = {
+  id: string; // the group_id, or the goal's own id if it has no group
+  name: string | null;
+  goals: Goal[];
+  done: boolean; // every target is hit (this week for weekly ones)
+};
+
+export type GoalTarget = { type: GoalType; target: number };
 
 async function signedInUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
@@ -58,7 +70,7 @@ export async function fetchGoals(): Promise<Goal[]> {
 
   const { data, error } = await supabase
     .from('goal_progress')
-    .select('goal_id, type, target, name, progress, done_this_week')
+    .select('goal_id, type, target, name, progress, done_this_week, group_id')
     .eq('user_id', userId)
     .eq('status', 'active')
     .order('start_date');
@@ -74,6 +86,52 @@ export async function fetchGoals(): Promise<Goal[]> {
     progress: row.progress,
     doneThisWeek: row.done_this_week,
     weekly: typeInfo(row.type).weekly,
+    groupId: row.group_id,
+  }));
+}
+
+// Puts the goals from fetchGoals into the groups they were made in, oldest first
+export function groupGoals(goals: Goal[]): GoalGroup[] {
+  const groups: GoalGroup[] = [];
+
+  for (const goal of goals) {
+    const id = goal.groupId ?? goal.id;
+    let group = groups.find(item => item.id === id);
+    if (!group) {
+      group = { id, name: goal.name, goals: [], done: true };
+      groups.push(group);
+    }
+    group.goals.push(goal);
+    if (!goal.doneThisWeek && goal.progress < goal.target) group.done = false;
+  }
+
+  return groups;
+}
+
+// Milestone goals the user finished (streak / total workouts). Weekly goals never
+// get marked completed, they just reset every week.
+export async function fetchCompletedGoals(): Promise<Goal[]> {
+  const userId = await signedInUserId();
+
+  const { data, error } = await supabase
+    .from('goal_progress')
+    .select('goal_id, type, target, name, progress, done_this_week, group_id')
+    .eq('user_id', userId)
+    .eq('status', 'completed')
+    .order('start_date');
+
+  if (error) throw error;
+
+  return (data ?? []).map(row => ({
+    id: row.goal_id,
+    type: row.type,
+    label: typeInfo(row.type).label,
+    name: row.name,
+    target: row.target,
+    progress: Math.max(row.progress, row.target), // a streak can drop after it's done
+    doneThisWeek: true,
+    weekly: false,
+    groupId: row.group_id,
   }));
 }
 
@@ -102,6 +160,52 @@ export async function createGoal(type: GoalType, target: number, name?: string):
   }
 }
 
+// a random id for a new group (same format as the database's uuids)
+function newGroupId(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const r = Math.floor(Math.random() * 16);
+    return (char === 'x' ? r : (r % 4) + 8).toString(16);
+  });
+}
+
+// Makes one goal with several targets, for example 3 workouts a week and 120 minutes
+// a week. They all save together or none of them do. Each target still counts toward
+// the 5 active goal limit, and you can't use a type you already have an active goal for.
+export async function createGoalGroup(name: string, targets: GoalTarget[]): Promise<void> {
+  const userId = await signedInUserId();
+
+  if (targets.length === 0) throw new Error('Pick at least one target.');
+
+  for (const item of targets) {
+    const info = typeInfo(item.type);
+    if (!Number.isInteger(item.target) || item.target < info.min || item.target > info.max) {
+      throw new Error(`${info.label} has to be a whole number from ${info.min} to ${info.max}.`);
+    }
+    if (targets.filter(other => other.type === item.type).length > 1) {
+      throw new Error(`${info.label} is in there twice.`);
+    }
+  }
+
+  const groupId = newGroupId();
+  // one insert for all the rows, so if one fails none get saved
+  const { error } = await supabase.from('goals').insert(
+    targets.map(item => ({
+      user_id: userId,
+      type: item.type,
+      target: item.target,
+      name: name.trim() || null,
+      group_id: groupId,
+    })),
+  );
+
+  if (error) {
+    if (error.code === '23505') {
+      throw new Error('You already have an active goal for one of those. Change that one instead.');
+    }
+    throw new Error(error.message);
+  }
+}
+
 // Changes the number on a goal that's still active
 export async function changeGoalTarget(goal: Goal, target: number): Promise<void> {
   const info = typeInfo(goal.type);
@@ -114,8 +218,33 @@ export async function changeGoalTarget(goal: Goal, target: number): Promise<void
   if (error) throw new Error(error.message);
 }
 
-// Stops a goal. It's archived instead of deleted so the XP history still makes sense.
+// Stops a goal. It's archived instead of deleted so it shows in the Archived tab.
 export async function removeGoal(goalId: string): Promise<void> {
   const { error } = await supabase.from('goals').update({ status: 'archived' }).eq('id', goalId);
+  if (error) throw new Error(error.message);
+}
+
+// Archives every target in a goal group (pass GoalGroup.id)
+export async function removeGoalGroup(groupId: string): Promise<void> {
+  const { error } = await supabase
+    .from('goals')
+    .update({ status: 'archived' })
+    .or(`group_id.eq.${groupId},id.eq.${groupId}`);
+  if (error) throw new Error(error.message);
+}
+
+// Deletes a goal for good, active or archived. XP you already earned from it stays
+// (XP is saved per goal type per week, so making it again doesn't pay out twice).
+export async function deleteGoal(goalId: string): Promise<void> {
+  const { error } = await supabase.from('goals').delete().eq('id', goalId);
+  if (error) throw new Error(error.message);
+}
+
+// Deletes every target in a goal group for good (pass GoalGroup.id)
+export async function deleteGoalGroup(groupId: string): Promise<void> {
+  const { error } = await supabase
+    .from('goals')
+    .delete()
+    .or(`group_id.eq.${groupId},id.eq.${groupId}`);
   if (error) throw new Error(error.message);
 }
