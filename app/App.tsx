@@ -215,22 +215,28 @@ async function saveWorkout(details: {
   }[];
   notes: string;
 }) {
+
   const minutes = Number(duration);
 
+  const finalWorkoutName =
+    details.workoutType === 'Other'
+      ? workoutName.trim()
+      : details.workoutType;
   // Validate workout name and duration
-  if (
-    !workoutName.trim() ||
-    !Number.isInteger(minutes) ||
-    minutes <= 0
-  ) {
+  if (!Number.isInteger(minutes) || minutes <= 0) {
     notify(
       'Check workout',
-      'Enter a workout name and a positive whole number of minutes.'
+      'Enter a positive whole number of minutes.'
     );
     return;
   }
-
-  // Validate the workout date
+  if (!finalWorkoutName) {
+    notify(
+      'Check workout',
+      'Enter a workout name for Other.'
+    );
+    return;
+  }
   const dateMatch =
     /^(\d{4})-(\d{2})-(\d{2})$/.exec(details.date);
 
@@ -277,7 +283,7 @@ async function saveWorkout(details: {
 
   try {
     const reward = await logWorkout({
-      title: workoutName,
+      title: finalWorkoutName,
       minutes,
       date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
       workoutType: details.workoutType,
@@ -513,6 +519,10 @@ if (profileError) {
     )}
     streak={streak}
     workoutDates={workouts.map(workout => workout.date)}
+    workouts={workouts.map(workout => ({
+      date: workout.date,
+      minutes: workout.minutes,
+    }))}
   />
 )}
 

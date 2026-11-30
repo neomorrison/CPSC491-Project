@@ -81,7 +81,7 @@ function MilestoneRing({
                 circumference * fraction,
                 circumference * (1 - fraction),
               ]}
-              transform="rotate(-90 50 50)"
+              transform={`rotate(${rotation} 40 40)`}
             />
 
             <Circle

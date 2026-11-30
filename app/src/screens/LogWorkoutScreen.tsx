@@ -177,16 +177,19 @@ const handleSave = () => {
             trackColor={{ true: '#FFAA75', false: '#C2C2C2' }}
           />
         </View>
+        {workoutType === 'Other' && (
+          <>
+            <Text style={styles.label}>Workout name</Text>
+            <TextInput
+              accessibilityLabel="Workout name"
+              placeholder="e.g. Dance class, Boxing"
+              value={workoutName}
+              onChangeText={onWorkoutNameChange}
+              style={styles.input}
+            />
+          </>
+        )}
 
-      <Text style={styles.label}>Workout name</Text>
-      <TextInput
-        accessibilityLabel="Workout name"
-        placeholder="e.g. Running, Yoga, Weightlifting"
-        value={workoutName}
-        onChangeText={onWorkoutNameChange}
-        style={styles.input}
-      />
-  
       <Text style={styles.label}>Date</Text>
 
       <TextInput
@@ -218,6 +221,7 @@ const handleSave = () => {
       onPress={() => setIntensity(option)}
       style={[
         styles.typeButton,
+        styles.intensityButton,
         intensity === option && styles.selectedType,
       ]}
     >
@@ -357,15 +361,28 @@ typeRow: {
   gap: 8,
 },
 
+intensityButton: {
+  flex: 1,
+  minHeight: 48,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+
 typeGrid: {
   flexDirection: 'row',
   flexWrap: 'wrap',
-  gap: 8,
+  justifyContent: 'flex-start',
+  columnGap: 8,
+  rowGap: 10,
 },
 
 typeGridButton: {
-  flex: 0,
-  width: '31%',
+  flexGrow: 0,
+  flexShrink: 0,
+  flexBasis: '31%',
+  minHeight: 48,
+  justifyContent: 'center',
+  alignItems: 'center',
 },
 
 outdoorRow: {
@@ -375,7 +392,6 @@ outdoorRow: {
 },
 
 typeButton: {
-  flex: 1,
   paddingVertical: 12,
   paddingHorizontal: 4,
   borderRadius: 20,
