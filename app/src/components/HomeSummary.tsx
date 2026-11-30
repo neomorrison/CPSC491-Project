@@ -81,8 +81,7 @@ function MilestoneRing({
                 circumference * fraction,
                 circumference * (1 - fraction),
               ]}
-              rotation={rotation}
-              origin="40, 40"
+              transform="rotate(-90 50 50)"
             />
 
             <Circle
@@ -96,8 +95,7 @@ function MilestoneRing({
                 circumference * fraction,
                 circumference * (1 - fraction),
               ]}
-              rotation={rotation}
-              origin="40, 40"
+              transform={`rotate(${rotation} 40 40)`}
             />
           </>
         )}
@@ -120,13 +118,14 @@ function StreakValue({ days }: { days: number }) {
   const id = `streak${useId().replace(/:/g, '')}`;
 
   return (
-    <Svg
-      width="100%"
-      height={43}
-      viewBox="0 0 140 43"
-      accessible
-      accessibilityLabel={`${days} days`}
-    >
+      <Svg
+        width="100%"
+        height={43}
+        viewBox="0 0 140 43"
+        role="img"
+        aria-label={`${days} days`}
+      >
+
       <Defs>
         <SvgGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
           <Stop offset="0%" stopColor="#006868" />

@@ -101,6 +101,8 @@ const activeDates = new Set(workoutDates);
   until Level {level + 1}
 </Text>
 
+</View>
+
 <View style={styles.statsCard}>
   <Text style={styles.levelText}>Workout Statistics</Text>
 
@@ -120,8 +122,6 @@ const activeDates = new Set(workoutDates);
       </View>
     ))}
   </View>
-</View>
-
 </View>
 
 {/* WORKOUT STREAK CALENDAR */}
