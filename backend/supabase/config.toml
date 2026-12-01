@@ -9,3 +9,8 @@ sql_paths = ["./seed.sql"]
 # It checks its own CRON_SECRET header instead of a user login.
 [functions.daily-streaks]
 verify_jwt = false
+
+# The hosted MCP server checks the user's OAuth token itself (see functions/mcp/index.ts).
+# The gateway check has to be off so a new assistant can ask where to sign in.
+[functions.mcp]
+verify_jwt = false

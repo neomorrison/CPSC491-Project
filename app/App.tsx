@@ -11,6 +11,8 @@ import ChallengesScreen from './src/screens/ChallengesScreen';
 import AchievementsScreen from './src/screens/AchievementsScreen';
 import FormCheckScreen from './src/screens/FormCheckScreen';
 import AuthGate from './src/components/AuthGate';
+import OAuthConsentScreen from './src/screens/OAuthConsentScreen';
+import { pendingConsentId } from './src/lib/oauthConsent';
 import { supabase } from './src/lib/supabase';
 import {
   fetchProfile,
@@ -71,9 +73,13 @@ function ProgressBar({ value, total }: { value: number; total:number }) {
 }
 
 export default function App() {
+  // Opened by an AI assistant asking to connect: show the consent screen instead of the app.
+  // AuthGate still makes the user sign in first.
+  const consentId = pendingConsentId();
+
   return (
     <AuthGate>
-      <MainApp />
+      {consentId ? <OAuthConsentScreen authorizationId={consentId} /> : <MainApp />}
     </AuthGate>
   );
 }

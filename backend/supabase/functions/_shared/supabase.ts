@@ -2,7 +2,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are set automatically
 // by Supabase (locally and when deployed), so they don't go in the .env file.
 
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.0";
 
 function env(name: string): string {
   const value = Deno.env.get(name);
