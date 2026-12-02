@@ -215,12 +215,16 @@ const activeDates = new Set(workoutDates);
           </Text>
 
           <View style={styles.chartBarArea}>
-            <View
-              style={[
-                styles.chartBar,
-                { height: barHeight },
-              ]}
-            />
+            {day.minutes > 0 ? (
+              <View
+                style={[
+                  styles.chartBar,
+                  { height: barHeight },
+                ]}
+              />
+            ) : (
+              <View style={styles.emptyBar} />
+            )}
           </View>
 
           <Text style={styles.chartLabel}>
@@ -235,7 +239,7 @@ const activeDates = new Set(workoutDates);
 {/* EIGHT-WEEK WORKOUT CHART */}
 <View style={styles.chartCard}>
   <Text style={styles.levelText}>
-    Workout Activity — Last 8 Weeks
+  {'Workout Activity\nLast 8 Weeks'}
   </Text>
 
   <Text style={styles.subtitle}>
@@ -266,12 +270,16 @@ const activeDates = new Set(workoutDates);
           </Text>
 
           <View style={styles.chartBarArea}>
-            <View
-              style={[
-                styles.chartBar,
-                { height: barHeight },
-              ]}
-            />
+            {week.workouts > 0 ? (
+              <View
+                style={[
+                  styles.chartBar,
+                  { height: barHeight },
+                ]}
+              />
+            ) : (
+              <View style={styles.emptyBar} />
+            )}
           </View>
 
           <Text style={styles.chartLabel}>
@@ -459,8 +467,18 @@ chartBar: {
   borderTopRightRadius: 6,
 },
 
+emptyBar: {
+  width: '65%',
+  height: 5,
+  backgroundColor: '#E4EDED',
+  borderWidth: 1,
+  borderColor: '#C9DADA',
+  borderRadius: 4,
+},
+
 chartLabel: {
   fontSize: 11,
   color: '#526666',
+  textAlign: 'center',
 },
 });
