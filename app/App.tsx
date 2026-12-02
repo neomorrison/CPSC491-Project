@@ -23,13 +23,19 @@ import type { ProfileChanges } from './src/lib/profile';
 import {
   fetchProgress,
   fetchWorkouts,
+  fetchWeeklyCounts,
   editWorkout,
   logWorkout,
   deleteWorkout,
   nextFrameUnlockXp,
   WorkoutRejected,
 } from './src/lib/workouts';
-import type { Progress, SavedWorkout, WorkoutType } from './src/lib/workouts';
+import type
+{ Progress,
+  SavedWorkout,
+  WorkoutType,
+  WeekCount,
+} from './src/lib/workouts';
 import { fetchTodaysPlan } from './src/lib/plans';
 import type { TodaysPlan } from './src/lib/plans';
 
@@ -165,6 +171,7 @@ async function saveProfile(changes: ProfileChanges) {
   await refreshData();
 }
     const [workouts, setWorkouts] = useState<Workout[]>([]);
+    const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
     const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
@@ -178,14 +185,18 @@ async function saveProfile(changes: ProfileChanges) {
     // XP, level, streak and workout history all come from the backend
     async function refreshData() {
       try {
-        const [nextProgress, nextWorkouts, nextPlan] = await Promise.all([
-          fetchProgress(),
-          fetchWorkouts(),
-          fetchTodaysPlan(),
-        ]);
-        setProgress(nextProgress);
-        setWorkouts(nextWorkouts);
-        setTodaysPlan(nextPlan);
+      const [nextProgress, nextWorkouts, nextPlan, nextWeeklyCounts] =
+      await Promise.all([
+        fetchProgress(),
+        fetchWorkouts(),
+        fetchTodaysPlan(),
+        fetchWeeklyCounts(8),
+      ]);
+
+      setProgress(nextProgress);
+      setWorkouts(nextWorkouts);
+      setTodaysPlan(nextPlan);
+      setWeeklyCounts(nextWeeklyCounts);
       } catch (error) {
         notify(
           'Could not load your progress',
@@ -664,6 +675,7 @@ if (profileError) {
   
 {screen === 'Progress' && (
   <ProgressScreen
+    weeklyCounts={weeklyCounts}
     totalXp={xp}
     level={level}
     xpIntoLevel={levelXp}

@@ -1,4 +1,4 @@
-
+import type { WeekCount } from '../lib/workouts';
 import React from 'react';
 import {
   View,
@@ -8,6 +8,7 @@ import {
 
 
 type ProgressScreenProps = {
+    weeklyCounts: WeekCount[];
     totalXp: number;
     level: number;
     xpIntoLevel: number;
@@ -24,6 +25,7 @@ type ProgressScreenProps = {
   };
   
   export default function ProgressScreen({
+    weeklyCounts,
     totalXp,
     level,
     xpIntoLevel,
