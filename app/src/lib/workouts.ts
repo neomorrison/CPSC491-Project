@@ -23,6 +23,7 @@ export type SavedWorkout = {
   id: string;
   name: string;
   minutes: number;
+  xpEarned: number;
   date: string; // YYYY-MM-DD
   workoutType?: WorkoutType;
   outdoor?: boolean;
@@ -220,7 +221,7 @@ export async function fetchWorkouts(): Promise<SavedWorkout[]> {
   const { data, error } = await supabase
     .from('workouts')
     // '*' so this works before and after the workout title column exists
-    .select('*, workout_exercises (name, sets, reps, weight_lb, position)')
+    .select('*, workout_exercises (name, sets, reps, weight_lb, position), xp_events (amount, reason)')
     .eq('user_id', userId)
     .order('workout_date', { ascending: true })
     .order('created_at', { ascending: true })
@@ -232,6 +233,11 @@ export async function fetchWorkouts(): Promise<SavedWorkout[]> {
     id: row.id,
     name: row.title || row.type.charAt(0).toUpperCase() + row.type.slice(1) + ' workout',
     minutes: row.minutes,
+    xpEarned: (row.xp_events ?? []).reduce(
+      (sum: number, event: { amount: number }) =>
+        sum + event.amount,
+      0
+    ),
     date: row.workout_date,
     workoutType: TYPE_FROM_DB[row.type],
     outdoor: row.outdoor ?? false,
