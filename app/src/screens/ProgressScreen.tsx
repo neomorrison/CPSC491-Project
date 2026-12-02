@@ -1,9 +1,10 @@
 import type { WeekCount } from '../lib/workouts';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  Pressable,
 } from 'react-native';
 
 
@@ -37,7 +38,9 @@ type ProgressScreenProps = {
       workoutDates,
       workouts,
   }: ProgressScreenProps) {
-
+    const [chartMetric, setChartMetric] = useState<
+    'workouts' | 'minutes'
+  >('workouts');
 const today = new Date();
 
 // Find the Sunday of the current week
@@ -82,9 +85,9 @@ const activeDates = new Set(workoutDates);
         1,
         ...weeklyMinutes.map(day => day.minutes)
       );
-      const maxWeeklyWorkouts = Math.max(
+      const maxWeeklyValue = Math.max(
         1,
-        ...weeklyCounts.map(week => week.workouts)
+        ...weeklyCounts.map(week => week[chartMetric])
       );
     return (
     <View style={styles.container}>
@@ -238,23 +241,64 @@ const activeDates = new Set(workoutDates);
 
 {/* EIGHT-WEEK WORKOUT CHART */}
 <View style={styles.chartCard}>
-  <Text style={styles.levelText}>
-  {'Workout Activity\nLast 8 Weeks'}
-  </Text>
+        <Text style={styles.levelText}>
+          {'Workout Activity\nLast 8 Weeks'}
+        </Text>
 
-  <Text style={styles.subtitle}>
-    Number of workouts completed each week
-  </Text>
+        <View style={styles.chartToggle}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: chartMetric === 'workouts',
+            }}
+            onPress={() => setChartMetric('workouts')}
+            style={[
+              styles.toggleButton,
+              chartMetric === 'workouts' && styles.toggleActive,
+            ]}
+          >
+            <Text style={[
+              styles.toggleText,
+              chartMetric === 'workouts' && styles.toggleTextActive,
+            ]}>
+              Workouts
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: chartMetric === 'minutes',
+            }}
+            onPress={() => setChartMetric('minutes')}
+            style={[
+              styles.toggleButton,
+              chartMetric === 'minutes' && styles.toggleActive,
+            ]}
+          >
+            <Text style={[
+              styles.toggleText,
+              chartMetric === 'minutes' && styles.toggleTextActive,
+            ]}>
+              Minutes
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.subtitle}>
+          {chartMetric === 'workouts'
+            ? 'Number of workouts completed each week'
+            : 'Total minutes exercised each week'}
+        </Text>
 
   <View style={styles.chartRow}>
-    {weeklyCounts.map(week => {
-      const barHeight =
-        week.workouts > 0
-          ? Math.max(
-              8,
-              (week.workouts / maxWeeklyWorkouts) * 140
-            )
-          : 0;
+  {weeklyCounts.map(week => {
+  const value = week[chartMetric];
+
+  const barHeight =
+    value > 0
+      ? Math.max(8, (value / maxWeeklyValue) * 140)
+      : 0;
 
       const weekDate = new Date(
         `${week.weekStart}T00:00:00`
@@ -266,11 +310,11 @@ const activeDates = new Set(workoutDates);
           style={styles.chartColumn}
         >
           <Text style={styles.chartValue}>
-            {week.workouts}
+            {value}
           </Text>
 
           <View style={styles.chartBarArea}>
-            {week.workouts > 0 ? (
+            {value > 0 ? (
               <View
                 style={[
                   styles.chartBar,
@@ -480,5 +524,36 @@ chartLabel: {
   fontSize: 11,
   color: '#526666',
   textAlign: 'center',
+},
+
+chartToggle: {
+  flexDirection: 'row',
+  backgroundColor: '#F1F1F1',
+  borderRadius: 12,
+  padding: 4,
+  gap: 4,
+},
+
+toggleButton: {
+  flex: 1,
+  minHeight: 44,
+  paddingVertical: 10,
+  borderRadius: 9,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+toggleActive: {
+  backgroundColor: '#028A8A',
+},
+
+toggleText: {
+  fontSize: 14,
+  fontWeight: '600',
+  color: '#526666',
+},
+
+toggleTextActive: {
+  color: '#FFFFFF',
 },
 });
