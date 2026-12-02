@@ -82,6 +82,10 @@ const activeDates = new Set(workoutDates);
         1,
         ...weeklyMinutes.map(day => day.minutes)
       );
+      const maxWeeklyWorkouts = Math.max(
+        1,
+        ...weeklyCounts.map(week => week.workouts)
+      );
     return (
     <View style={styles.container}>
       <Text style={styles.title}>Your Progress</Text>
@@ -221,6 +225,60 @@ const activeDates = new Set(workoutDates);
 
           <Text style={styles.chartLabel}>
             {day.label}
+          </Text>
+        </View>
+      );
+    })}
+  </View>
+</View>
+
+{/* EIGHT-WEEK WORKOUT CHART */}
+<View style={styles.chartCard}>
+  <Text style={styles.levelText}>
+    Workout Activity — Last 8 Weeks
+  </Text>
+
+  <Text style={styles.subtitle}>
+    Number of workouts completed each week
+  </Text>
+
+  <View style={styles.chartRow}>
+    {weeklyCounts.map(week => {
+      const barHeight =
+        week.workouts > 0
+          ? Math.max(
+              8,
+              (week.workouts / maxWeeklyWorkouts) * 140
+            )
+          : 0;
+
+      const weekDate = new Date(
+        `${week.weekStart}T00:00:00`
+      );
+
+      return (
+        <View
+          key={week.weekStart}
+          style={styles.chartColumn}
+        >
+          <Text style={styles.chartValue}>
+            {week.workouts}
+          </Text>
+
+          <View style={styles.chartBarArea}>
+            <View
+              style={[
+                styles.chartBar,
+                { height: barHeight },
+              ]}
+            />
+          </View>
+
+          <Text style={styles.chartLabel}>
+            {weekDate.toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+            })}
           </Text>
         </View>
       );
