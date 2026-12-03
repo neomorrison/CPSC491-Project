@@ -165,18 +165,26 @@ async function saveProfile(changes: ProfileChanges) {
   await refreshData();
 }
     const [workouts, setWorkouts] = useState<Workout[]>([]);    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
-    const groupedWorkouts = Object.entries(
-      [...workouts]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .reduce<Record<string, Workout[]>>((groups, workout) => {
-          const monthKey = workout.date.slice(0, 7);
-          if (!groups[monthKey]) {
-            groups[monthKey] = [];
-          }
-          groups[monthKey].push(workout);
-          return groups;
-        }, {})
-    );
+    const [workoutSearch, setWorkoutSearch] = useState('');
+      const groupedWorkouts = Object.entries(
+        [...workouts]
+          .filter(workout =>
+            workout.name.toLowerCase().includes(
+              workoutSearch.trim().toLowerCase()
+            )
+          )
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .reduce<Record<string, Workout[]>>((groups, workout) => {
+            const monthKey = workout.date.slice(0, 7);
+
+            if (!groups[monthKey]) {
+              groups[monthKey] = [];
+            }
+
+            groups[monthKey].push(workout);
+            return groups;
+          }, {})
+      );
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
@@ -734,6 +742,16 @@ if (profileError) {
     </Text>
 
     {button('Check my squat form', () => setScreen('FormCheck'))}
+    <TextInput
+      style={styles.workoutSearchInput}
+      placeholder="Search workouts..."
+      placeholderTextColor="#526666"
+      accessibilityLabel="Search workouts by name"
+      value={workoutSearch}
+      onChangeText={setWorkoutSearch}
+      autoCorrect={false}
+      returnKeyType="search"
+    />
 
     {workouts.length === 0 ? (
       <View style={styles.card}>
@@ -746,9 +764,23 @@ if (profileError) {
         </Text>
 
         {button('Log Your First Workout', handleNewWorkout)}
+
+        </View>
+    ) : groupedWorkouts.length === 0 ? (
+      <View style={styles.card}>
+        <Text style={styles.title}>
+          No matching workouts
+        </Text>
+
+        <Text style={styles.caption}>
+          Try searching for a different workout name.
+        </Text>
+
+        {button('Clear Search', () => setWorkoutSearch(''))}
       </View>
     ) : (
       groupedWorkouts.map(([monthKey, monthWorkouts]) => (
+
         <View key={monthKey} style={{ gap: 12 }}>
           <Text style={styles.monthHeading}>
             {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
@@ -1156,5 +1188,17 @@ monthHeading: {
   fontWeight: '700',
   color: '#203535',
   marginTop: 8,
+},
+
+workoutSearchInput: {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#D1DEDE',
+  borderRadius: 12,
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  fontSize: 16,
+  color: '#203535',
+  minHeight: 48,
 },
 });
