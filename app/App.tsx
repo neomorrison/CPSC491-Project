@@ -164,8 +164,19 @@ async function saveProfile(changes: ProfileChanges) {
   }));
   await refreshData();
 }
-    const [workouts, setWorkouts] = useState<Workout[]>([]);
-    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+    const [workouts, setWorkouts] = useState<Workout[]>([]);    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+    const groupedWorkouts = Object.entries(
+      [...workouts]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .reduce<Record<string, Workout[]>>((groups, workout) => {
+          const monthKey = workout.date.slice(0, 7);
+          if (!groups[monthKey]) {
+            groups[monthKey] = [];
+          }
+          groups[monthKey].push(workout);
+          return groups;
+        }, {})
+    );
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
@@ -737,7 +748,21 @@ if (profileError) {
         {button('Log Your First Workout', handleNewWorkout)}
       </View>
     ) : (
-      [...workouts].reverse().map((workout) => (
+      groupedWorkouts.map(([monthKey, monthWorkouts]) => (
+        <View key={monthKey} style={{ gap: 12 }}>
+          <Text style={styles.monthHeading}>
+            {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
+              'en-US',
+              { month: 'long', year: 'numeric' }
+            )}
+          </Text>
+
+          <Text style={styles.caption}>
+            {monthWorkouts.length}{' '}
+            {monthWorkouts.length === 1 ? 'workout' : 'workouts'}
+          </Text>
+
+          {monthWorkouts.map((workout) => (
         <View key={workout.id} style={styles.card}>
         <View
           style={{
@@ -887,10 +912,12 @@ if (profileError) {
   >
     Delete Workout
   </Text>
-</Pressable>
+  </Pressable>
 </View>
-      ))
-    )}
+    ))}
+  </View>
+))
+)}
 
     {workouts.length > 0 &&
      button('+ Log Another Workout', handleNewWorkout)}
@@ -1122,5 +1149,12 @@ screenActions: {
   backgroundColor: '#F1F1F1', 
   zIndex: 20, 
   flexShrink: 0, 
-},         
+},
+
+monthHeading: {
+  fontSize: 20,
+  fontWeight: '700',
+  color: '#203535',
+  marginTop: 8,
+},
 });
