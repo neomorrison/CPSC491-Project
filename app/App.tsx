@@ -166,6 +166,8 @@ async function saveProfile(changes: ProfileChanges) {
 }
     const [workouts, setWorkouts] = useState<Workout[]>([]);    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
     const [workoutSearch, setWorkoutSearch] = useState('');
+    const [monthOverrides, setMonthOverrides] =
+      useState<Record<string, boolean>>({});
       const groupedWorkouts = Object.entries(
         [...workouts]
           .filter(workout =>
@@ -779,9 +781,31 @@ if (profileError) {
         {button('Clear Search', () => setWorkoutSearch(''))}
       </View>
     ) : (
-      groupedWorkouts.map(([monthKey, monthWorkouts]) => (
 
-        <View key={monthKey} style={{ gap: 12 }}>
+groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
+  const isSearching = workoutSearch.trim().length > 0;
+
+  const isExpanded =
+    isSearching || (monthOverrides[monthKey] ?? (index === 0));
+
+  return (
+    <View key={monthKey} style={{ gap: 12 }}>
+      <Pressable
+        style={styles.monthHeader}
+        accessibilityRole="button"
+        accessibilityState={{
+          expanded: isExpanded,
+          disabled: isSearching,
+        }}
+        disabled={isSearching}
+        onPress={() =>
+          setMonthOverrides(previous => ({
+            ...previous,
+            [monthKey]: !isExpanded,
+          }))
+        }
+      >
+        <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.monthHeading}>
             {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
               'en-US',
@@ -793,8 +817,14 @@ if (profileError) {
             {monthWorkouts.length}{' '}
             {monthWorkouts.length === 1 ? 'workout' : 'workouts'}
           </Text>
+        </View>
 
-          {monthWorkouts.map((workout) => (
+        <Text style={styles.monthArrow}>
+          {isExpanded ? '⌃' : '⌄'}
+        </Text>
+      </Pressable>
+
+      {isExpanded && monthWorkouts.map((workout) => (
         <View key={workout.id} style={styles.card}>
         <View
           style={{
@@ -948,7 +978,8 @@ if (profileError) {
 </View>
     ))}
   </View>
-))
+  );
+})
 )}
 
     {workouts.length > 0 &&
@@ -1187,7 +1218,22 @@ monthHeading: {
   fontSize: 20,
   fontWeight: '700',
   color: '#203535',
-  marginTop: 8,
+},
+
+monthHeader: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 14,
+  padding: 16,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+},
+
+monthArrow: {
+  fontSize: 24,
+  fontWeight: '600',
+  color: '#028A8A',
 },
 
 workoutSearchInput: {
