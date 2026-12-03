@@ -879,7 +879,6 @@ if (profileError) {
   disabled={saving}
   onPress={() => handleEditWorkout(workout)}
   style={{
-    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
