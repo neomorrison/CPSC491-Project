@@ -98,6 +98,7 @@ const activeDates = new Set(workoutDates);
       );
     return (
     <View style={styles.container}>
+      <View style={styles.overviewCard}>
       <Text style={styles.title}>Your Progress</Text>
 
       <Text style={styles.subtitle}>
@@ -138,6 +139,7 @@ const activeDates = new Set(workoutDates);
   until Level {level + 1}
 </Text>
 
+</View>
 </View>
 
 <View style={styles.statsCard}>
@@ -378,12 +380,13 @@ const activeDates = new Set(workoutDates);
             )}
           </View>
 
-          <Text style={styles.chartLabel}>
-            {weekDate.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-            })}
-          </Text>
+      <Text style={styles.chartLabel}>
+        {weekDate.toLocaleDateString('en-US', {
+          month: 'short',
+        })}
+        {'\n'}
+        {weekDate.getDate()}
+      </Text>
         </View>
       );
     })}
@@ -396,12 +399,10 @@ const activeDates = new Set(workoutDates);
     );
   }
 
-const styles = StyleSheet.create({
+  const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 20,
-    gap: 12,
+    backgroundColor: 'transparent',
+    gap: 16,
   },
 
   title: {
@@ -447,10 +448,12 @@ xpCard: {
     borderRadius: 6,
   },  
 
-statsCard: {
-  gap: 12,
-  marginTop: 8,
-},
+  statsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+    gap: 12,
+  },
 
 statsGrid: {
   flexDirection: 'row',
@@ -479,9 +482,8 @@ statValue: {
 calendarCard: {
   backgroundColor: '#FFFFFF',
   borderRadius: 18,
-  padding: 16,
+  padding: 20,
   gap: 12,
-  marginTop: 8,
 },
 
 calendarRow: {
@@ -528,15 +530,14 @@ calendarCheck: {
 chartCard: {
   backgroundColor: '#FFFFFF',
   borderRadius: 18,
-  padding: 16,
+  padding: 20,
   gap: 12,
-  marginTop: 8,
 },
 
 chartRow: {
   flexDirection: 'row',
   justifyContent: 'space-between',
-  alignItems: 'flex-end',
+  alignItems: 'flex-start',
   gap: 4,
 },
 
@@ -641,5 +642,11 @@ retryButtonText: {
   color: '#FFFFFF',
   fontWeight: '600',
   fontSize: 14,
+},
+overviewCard: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 18,
+  padding: 20,
+  gap: 12,
 },
 });
