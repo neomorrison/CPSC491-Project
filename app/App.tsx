@@ -776,7 +776,38 @@ if (profileError) {
     ) : (
       [...workouts].reverse().map((workout) => (
         <View key={workout.id} style={styles.card}>
-          <Text style={styles.title}>{workout.name}</Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <Text style={[styles.title, { flex: 1 }]}>
+            {workout.name}
+          </Text>
+
+          <View
+            style={{
+              backgroundColor: '#B7EFDE',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 12,
+            }}
+          >
+            <Text
+              style={{
+                color: '#006868',
+                fontWeight: '700',
+                fontSize: 14,
+              }}
+            >
+              {workout.xpEarned > 0 ? '+' : ''}
+              {workout.xpEarned} XP
+            </Text>
+          </View>
+        </View>
 
           <Text style={styles.body}>
             Duration: {workout.minutes} minutes
