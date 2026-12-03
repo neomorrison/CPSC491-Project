@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { StatusBar } from 'expo-status-bar'; 
 import BottomNav from './src/components/BottomNav'; 
 import HomeScreen from './src/screens/HomeScreen';
@@ -106,7 +107,15 @@ function MainApp() {
   | 'Achievements'
   | 'FormCheck'
 >('Home');
+const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
+// Reset scroll position whenever the active screen changes.
+useEffect(() => {
+  scrollRef.current?.scrollTo({
+    y: 0,
+    animated: false,
+  });
+}, [screen]);
 const [medalsReturn, setMedalsReturn] = useState<
   'Home' | 'Profile' | 'Challenges'
 >('Profile');
@@ -548,7 +557,8 @@ if (profileError) {
    )}
    </View>
 
-   <ScrollView
+    <ScrollView
+      ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={[
        styles.content,
