@@ -172,6 +172,8 @@ async function saveProfile(changes: ProfileChanges) {
 }
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
+    const [weeklyLoading, setWeeklyLoading] = useState(true);
+    const [weeklyError, setWeeklyError] = useState<string | null>(null);
     const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
@@ -182,28 +184,48 @@ async function saveProfile(changes: ProfileChanges) {
     const [workoutName, setWorkoutName] = useState('');
     const [duration, setDuration] = useState('');
 
-    // XP, level, streak and workout history all come from the backend
-    async function refreshData() {
-      try {
-      const [nextProgress, nextWorkouts, nextPlan, nextWeeklyCounts] =
-      await Promise.all([
-        fetchProgress(),
-        fetchWorkouts(),
-        fetchTodaysPlan(),
-        fetchWeeklyCounts(8),
-      ]);
+  // XP, level, streak and workout history all come from the backend
+      async function refreshWeeklyCounts() {
+        setWeeklyLoading(true);
+        setWeeklyError(null);
 
-      setProgress(nextProgress);
-      setWorkouts(nextWorkouts);
-      setTodaysPlan(nextPlan);
-      setWeeklyCounts(nextWeeklyCounts);
-      } catch (error) {
-        notify(
-          'Could not load your progress',
-          error instanceof Error ? error.message : 'Try again in a moment.'
-        );
+        try {
+          const counts = await fetchWeeklyCounts(8);
+          setWeeklyCounts(counts);
+        } catch (error) {
+          setWeeklyError(
+            'Unable to load workout activity. Please try again.'
+          );
+        } finally {
+          setWeeklyLoading(false);
+        }
       }
-    }
+
+      async function refreshData() {
+        const weeklyRequest = refreshWeeklyCounts();
+
+        try {
+          const [nextProgress, nextWorkouts, nextPlan] =
+            await Promise.all([
+              fetchProgress(),
+              fetchWorkouts(),
+              fetchTodaysPlan(),
+            ]);
+
+          setProgress(nextProgress);
+          setWorkouts(nextWorkouts);
+          setTodaysPlan(nextPlan);
+        } catch (error) {
+          notify(
+            'Could not load your progress',
+            error instanceof Error
+              ? error.message
+              : 'Try again in a moment.'
+          );
+        } finally {
+          await weeklyRequest;
+        }
+      }
 
     useEffect(() => {
       refreshData();
@@ -676,6 +698,9 @@ if (profileError) {
 {screen === 'Progress' && (
   <ProgressScreen
     weeklyCounts={weeklyCounts}
+    weeklyLoading={weeklyLoading}
+    weeklyError={weeklyError}
+    onRetryWeeklyCounts={refreshWeeklyCounts}
     totalXp={xp}
     level={level}
     xpIntoLevel={levelXp}
