@@ -5,11 +5,15 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  ActivityIndicator
 } from 'react-native';
 
 
 type ProgressScreenProps = {
     weeklyCounts: WeekCount[];
+    weeklyLoading: boolean;
+    weeklyError: string | null;
+    onRetryWeeklyCounts: () => Promise<void>;
     totalXp: number;
     level: number;
     xpIntoLevel: number;
@@ -26,11 +30,14 @@ type ProgressScreenProps = {
   };
   
   export default function ProgressScreen({
-    weeklyCounts,
-    totalXp,
-    level,
-    xpIntoLevel,
-    xpForNextLevel,
+      weeklyCounts,
+      weeklyLoading,
+      weeklyError,
+      onRetryWeeklyCounts,
+      totalXp,
+      level,
+      xpIntoLevel,
+      xpForNextLevel,
       totalWorkouts,
       weeklyWorkouts,
       totalMinutes,
@@ -43,14 +50,14 @@ type ProgressScreenProps = {
   >('workouts');
 const today = new Date();
 
-// Find the Sunday of the current week
+// Find the Monday of the current week
 const weekStart = new Date(
   today.getFullYear(),
   today.getMonth(),
-  today.getDate() - today.getDay()
+  today.getDate() - ((today.getDay() + 6) % 7)
 );
 
-// Create seven dates, Sunday through Saturday
+// Create seven dates, Monday through Sunday
 const weekDays = Array.from({ length: 7 }, (_, index) => {
   const date = new Date(weekStart);
   date.setDate(weekStart.getDate() + index);
@@ -212,8 +219,15 @@ const activeDates = new Set(workoutDates);
           : 0;
 
       return (
-        <View key={day.key} style={styles.chartColumn}>
-          <Text style={styles.chartValue}>
+  <View
+    key={day.key}
+    style={styles.chartColumn}
+    accessible
+    accessibilityLabel={`${day.label}, ${day.minutes} ${
+      day.minutes === 1 ? 'minute' : 'minutes'
+    } exercised`}
+  >
+<Text style={styles.chartValue}>
             {day.minutes}
           </Text>
 
@@ -244,6 +258,35 @@ const activeDates = new Set(workoutDates);
         <Text style={styles.levelText}>
           {'Workout Activity\nLast 8 Weeks'}
         </Text>
+
+        {weeklyLoading ? (
+          <View style={styles.chartStatus}>
+            <ActivityIndicator size="large" color="#028A8A" />
+
+            <Text style={styles.subtitle}>
+              Loading workout activity...
+            </Text>
+          </View>
+        ) : weeklyError ? (
+          <View style={styles.chartStatus}>
+            <Text style={styles.chartErrorText}>
+              {weeklyError}
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void onRetryWeeklyCounts();
+              }}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryButtonText}>
+                Try Again
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
 
         <View style={styles.chartToggle}>
           <Pressable
@@ -308,6 +351,15 @@ const activeDates = new Set(workoutDates);
         <View
           key={week.weekStart}
           style={styles.chartColumn}
+          accessible
+          accessibilityLabel={`Week of ${weekDate.toLocaleDateString(
+            'en-US',
+            { month: 'long', day: 'numeric' }
+          )}, ${value} ${
+            chartMetric === 'workouts'
+              ? value === 1 ? 'workout' : 'workouts'
+              : value === 1 ? 'minute' : 'minutes'
+          }`}
         >
           <Text style={styles.chartValue}>
             {value}
@@ -335,12 +387,14 @@ const activeDates = new Set(workoutDates);
         </View>
       );
     })}
-  </View>
-</View>
-
     </View>
-  );
-}
+    </>
+  )}
+  </View>
+
+      </View>
+    );
+  }
 
 const styles = StyleSheet.create({
   container: {
@@ -488,6 +542,7 @@ chartRow: {
 
 chartColumn: {
   flex: 1,
+  minWidth: 0,
   alignItems: 'center',
   gap: 6,
 },
@@ -524,6 +579,8 @@ chartLabel: {
   fontSize: 11,
   color: '#526666',
   textAlign: 'center',
+  width: '100%',
+  lineHeight: 15,
 },
 
 chartToggle: {
@@ -555,5 +612,34 @@ toggleText: {
 
 toggleTextActive: {
   color: '#FFFFFF',
+},
+
+chartStatus: {
+  minHeight: 180,
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 12,
+  padding: 16,
+},
+
+chartErrorText: {
+  fontSize: 14,
+  color: '#526666',
+  textAlign: 'center',
+},
+
+retryButton: {
+  backgroundColor: '#028A8A',
+  paddingVertical: 12,
+  paddingHorizontal: 24,
+  borderRadius: 10,
+  minHeight: 44,
+  justifyContent: 'center',
+},
+
+retryButtonText: {
+  color: '#FFFFFF',
+  fontWeight: '600',
+  fontSize: 14,
 },
 });
