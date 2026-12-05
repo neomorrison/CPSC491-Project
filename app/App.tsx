@@ -170,11 +170,37 @@ async function saveProfile(changes: ProfileChanges) {
   }));
   await refreshData();
 }
-    const [workouts, setWorkouts] = useState<Workout[]>([]);
-    const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
-    const [weeklyLoading, setWeeklyLoading] = useState(true);
-    const [weeklyError, setWeeklyError] = useState<string | null>(null);
-    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+
+const [workouts, setWorkouts] = useState<Workout[]>([]);
+const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
+const [weeklyLoading, setWeeklyLoading] = useState(true);
+const [weeklyError, setWeeklyError] = useState<string | null>(null);
+const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+
+const [workoutSearch, setWorkoutSearch] = useState('');
+const [monthOverrides, setMonthOverrides] =
+  useState<Record<string, boolean>>({});
+
+const groupedWorkouts = Object.entries(
+  [...workouts]
+    .filter(workout =>
+      workout.name.toLowerCase().includes(
+        workoutSearch.trim().toLowerCase()
+      )
+    )
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .reduce<Record<string, Workout[]>>((groups, workout) => {
+      const monthKey = workout.date.slice(0, 7);
+
+      if (!groups[monthKey]) {
+        groups[monthKey] = [];
+      }
+
+      groups[monthKey].push(workout);
+      return groups;
+    }, {})
+);
+
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
@@ -760,6 +786,16 @@ if (profileError) {
     </Text>
 
     {button('Check my squat form', () => setScreen('FormCheck'))}
+    <TextInput
+      style={styles.workoutSearchInput}
+      placeholder="Search workouts..."
+      placeholderTextColor="#526666"
+      accessibilityLabel="Search workouts by name"
+      value={workoutSearch}
+      onChangeText={setWorkoutSearch}
+      autoCorrect={false}
+      returnKeyType="search"
+    />
 
     {workouts.length === 0 ? (
       <View style={styles.card}>
@@ -772,9 +808,65 @@ if (profileError) {
         </Text>
 
         {button('Log Your First Workout', handleNewWorkout)}
+
+        </View>
+    ) : groupedWorkouts.length === 0 ? (
+      <View style={styles.card}>
+        <Text style={styles.title}>
+          No matching workouts
+        </Text>
+
+        <Text style={styles.caption}>
+          Try searching for a different workout name.
+        </Text>
+
+        {button('Clear Search', () => setWorkoutSearch(''))}
       </View>
     ) : (
-      [...workouts].reverse().map((workout) => (
+
+groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
+  const isSearching = workoutSearch.trim().length > 0;
+
+  const isExpanded =
+    isSearching || (monthOverrides[monthKey] ?? (index === 0));
+
+  return (
+    <View key={monthKey} style={{ gap: 12 }}>
+      <Pressable
+        style={styles.monthHeader}
+        accessibilityRole="button"
+        accessibilityState={{
+          expanded: isExpanded,
+          disabled: isSearching,
+        }}
+        disabled={isSearching}
+        onPress={() =>
+          setMonthOverrides(previous => ({
+            ...previous,
+            [monthKey]: !isExpanded,
+          }))
+        }
+      >
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.monthHeading}>
+            {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
+              'en-US',
+              { month: 'long', year: 'numeric' }
+            )}
+          </Text>
+
+          <Text style={styles.caption}>
+            {monthWorkouts.length}{' '}
+            {monthWorkouts.length === 1 ? 'workout' : 'workouts'}
+          </Text>
+        </View>
+
+        <Text style={styles.monthArrow}>
+          {isExpanded ? '⌃' : '⌄'}
+        </Text>
+      </Pressable>
+
+      {isExpanded && monthWorkouts.map((workout) => (
         <View key={workout.id} style={styles.card}>
         <View
           style={{
@@ -906,7 +998,6 @@ if (profileError) {
     void handleDeleteWorkout(workout);
   }}
   style={{
-    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -923,10 +1014,13 @@ if (profileError) {
   >
     Delete Workout
   </Text>
-</Pressable>
+  </Pressable>
 </View>
-      ))
-    )}
+    ))}
+  </View>
+  );
+})
+)}
 
     {workouts.length > 0 &&
      button('+ Log Another Workout', handleNewWorkout)}
@@ -1158,5 +1252,39 @@ screenActions: {
   backgroundColor: '#F1F1F1', 
   zIndex: 20, 
   flexShrink: 0, 
-},         
+},
+
+monthHeading: {
+  fontSize: 20,
+  fontWeight: '700',
+  color: '#203535',
+},
+
+monthHeader: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 14,
+  padding: 16,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+},
+
+monthArrow: {
+  fontSize: 24,
+  fontWeight: '600',
+  color: '#028A8A',
+},
+
+workoutSearchInput: {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#D1DEDE',
+  borderRadius: 12,
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  fontSize: 16,
+  color: '#203535',
+  minHeight: 48,
+},
 });
