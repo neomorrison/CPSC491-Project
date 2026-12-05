@@ -24,6 +24,7 @@ supabase/functions/
   save-plan/                saves a workout plan suggested by an AI assistant (limits.ts has the extra safety rules)
   mcp/                      the hosted MCP server AI assistants connect to with OAuth (tools are in _shared/mcp/)
   daily-streaks/            rebuilds every user's streak and expires finished challenges
+  streak-calendar/          what happened each day of the streak, for the calendar (read only)
   delete-account/           deletes the user and all their data
 tests/                      unit tests (vitest)
 scripts/smoke-test.mjs      calls the functions against a running local Supabase
@@ -292,6 +293,17 @@ challenges whose window ended as expired.
 |---|---|
 | 200 | Returns `{ checked, skipped, failed, expiredChallenges }` |
 | 401 | The secret is missing or wrong |
+
+### streak-calendar
+
+Body `{ days }` (optional, default 35, max 366). Read only. Rebuilds the streak from the user's
+workouts with the same rules as everything else and says what happened on each day:
+`workout`, `made_up`, `frozen`, `missed`, `make_up_open`, `due` or `rest`.
+
+| Status | Meaning |
+|---|---|
+| 200 | Returns `{ today, current, best, freezesLeft, atRisk, pendingMissedDay, days: [{ date, status }] }` |
+| 401 | Not signed in |
 
 ## What the app reads directly
 
