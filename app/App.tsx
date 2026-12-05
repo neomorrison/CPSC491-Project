@@ -23,13 +23,19 @@ import type { ProfileChanges } from './src/lib/profile';
 import {
   fetchProgress,
   fetchWorkouts,
+  fetchWeeklyCounts,
   editWorkout,
   logWorkout,
   deleteWorkout,
   nextFrameUnlockXp,
   WorkoutRejected,
 } from './src/lib/workouts';
-import type { Progress, SavedWorkout, WorkoutType } from './src/lib/workouts';
+import type
+{ Progress,
+  SavedWorkout,
+  WorkoutType,
+  WeekCount,
+} from './src/lib/workouts';
 import { fetchTodaysPlan } from './src/lib/plans';
 import type { TodaysPlan } from './src/lib/plans';
 
@@ -164,29 +170,37 @@ async function saveProfile(changes: ProfileChanges) {
   }));
   await refreshData();
 }
-    const [workouts, setWorkouts] = useState<Workout[]>([]);    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
-    const [workoutSearch, setWorkoutSearch] = useState('');
-    const [monthOverrides, setMonthOverrides] =
-      useState<Record<string, boolean>>({});
-      const groupedWorkouts = Object.entries(
-        [...workouts]
-          .filter(workout =>
-            workout.name.toLowerCase().includes(
-              workoutSearch.trim().toLowerCase()
-            )
-          )
-          .sort((a, b) => b.date.localeCompare(a.date))
-          .reduce<Record<string, Workout[]>>((groups, workout) => {
-            const monthKey = workout.date.slice(0, 7);
 
-            if (!groups[monthKey]) {
-              groups[monthKey] = [];
-            }
+const [workouts, setWorkouts] = useState<Workout[]>([]);
+const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
+const [weeklyLoading, setWeeklyLoading] = useState(true);
+const [weeklyError, setWeeklyError] = useState<string | null>(null);
+const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
 
-            groups[monthKey].push(workout);
-            return groups;
-          }, {})
-      );
+const [workoutSearch, setWorkoutSearch] = useState('');
+const [monthOverrides, setMonthOverrides] =
+  useState<Record<string, boolean>>({});
+
+const groupedWorkouts = Object.entries(
+  [...workouts]
+    .filter(workout =>
+      workout.name.toLowerCase().includes(
+        workoutSearch.trim().toLowerCase()
+      )
+    )
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .reduce<Record<string, Workout[]>>((groups, workout) => {
+      const monthKey = workout.date.slice(0, 7);
+
+      if (!groups[monthKey]) {
+        groups[monthKey] = [];
+      }
+
+      groups[monthKey].push(workout);
+      return groups;
+    }, {})
+);
+
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
@@ -196,24 +210,48 @@ async function saveProfile(changes: ProfileChanges) {
     const [workoutName, setWorkoutName] = useState('');
     const [duration, setDuration] = useState('');
 
-    // XP, level, streak and workout history all come from the backend
-    async function refreshData() {
-      try {
-        const [nextProgress, nextWorkouts, nextPlan] = await Promise.all([
-          fetchProgress(),
-          fetchWorkouts(),
-          fetchTodaysPlan(),
-        ]);
-        setProgress(nextProgress);
-        setWorkouts(nextWorkouts);
-        setTodaysPlan(nextPlan);
-      } catch (error) {
-        notify(
-          'Could not load your progress',
-          error instanceof Error ? error.message : 'Try again in a moment.'
-        );
+  // XP, level, streak and workout history all come from the backend
+      async function refreshWeeklyCounts() {
+        setWeeklyLoading(true);
+        setWeeklyError(null);
+
+        try {
+          const counts = await fetchWeeklyCounts(8);
+          setWeeklyCounts(counts);
+        } catch (error) {
+          setWeeklyError(
+            'Unable to load workout activity. Please try again.'
+          );
+        } finally {
+          setWeeklyLoading(false);
+        }
       }
-    }
+
+      async function refreshData() {
+        const weeklyRequest = refreshWeeklyCounts();
+
+        try {
+          const [nextProgress, nextWorkouts, nextPlan] =
+            await Promise.all([
+              fetchProgress(),
+              fetchWorkouts(),
+              fetchTodaysPlan(),
+            ]);
+
+          setProgress(nextProgress);
+          setWorkouts(nextWorkouts);
+          setTodaysPlan(nextPlan);
+        } catch (error) {
+          notify(
+            'Could not load your progress',
+            error instanceof Error
+              ? error.message
+              : 'Try again in a moment.'
+          );
+        } finally {
+          await weeklyRequest;
+        }
+      }
 
     useEffect(() => {
       refreshData();
@@ -685,6 +723,10 @@ if (profileError) {
   
 {screen === 'Progress' && (
   <ProgressScreen
+    weeklyCounts={weeklyCounts}
+    weeklyLoading={weeklyLoading}
+    weeklyError={weeklyError}
+    onRetryWeeklyCounts={refreshWeeklyCounts}
     totalXp={xp}
     level={level}
     xpIntoLevel={levelXp}
@@ -929,7 +971,6 @@ groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
   disabled={saving}
   onPress={() => handleEditWorkout(workout)}
   style={{
-    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -957,7 +998,6 @@ groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
     void handleDeleteWorkout(workout);
   }}
   style={{
-    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
