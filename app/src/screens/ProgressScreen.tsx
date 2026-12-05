@@ -1,13 +1,19 @@
-
-import React from 'react';
+import type { WeekCount } from '../lib/workouts';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  Pressable,
+  ActivityIndicator
 } from 'react-native';
 
 
 type ProgressScreenProps = {
+    weeklyCounts: WeekCount[];
+    weeklyLoading: boolean;
+    weeklyError: string | null;
+    onRetryWeeklyCounts: () => Promise<void>;
     totalXp: number;
     level: number;
     xpIntoLevel: number;
@@ -24,10 +30,14 @@ type ProgressScreenProps = {
   };
   
   export default function ProgressScreen({
-    totalXp,
-    level,
-    xpIntoLevel,
-    xpForNextLevel,
+      weeklyCounts,
+      weeklyLoading,
+      weeklyError,
+      onRetryWeeklyCounts,
+      totalXp,
+      level,
+      xpIntoLevel,
+      xpForNextLevel,
       totalWorkouts,
       weeklyWorkouts,
       totalMinutes,
@@ -35,17 +45,19 @@ type ProgressScreenProps = {
       workoutDates,
       workouts,
   }: ProgressScreenProps) {
-
+    const [chartMetric, setChartMetric] = useState<
+    'workouts' | 'minutes'
+  >('workouts');
 const today = new Date();
 
-// Find the Sunday of the current week
+// Find the Monday of the current week
 const weekStart = new Date(
   today.getFullYear(),
   today.getMonth(),
-  today.getDate() - today.getDay()
+  today.getDate() - ((today.getDay() + 6) % 7)
 );
 
-// Create seven dates, Sunday through Saturday
+// Create seven dates, Monday through Sunday
 const weekDays = Array.from({ length: 7 }, (_, index) => {
   const date = new Date(weekStart);
   date.setDate(weekStart.getDate() + index);
@@ -80,8 +92,13 @@ const activeDates = new Set(workoutDates);
         1,
         ...weeklyMinutes.map(day => day.minutes)
       );
+      const maxWeeklyValue = Math.max(
+        1,
+        ...weeklyCounts.map(week => week[chartMetric])
+      );
     return (
     <View style={styles.container}>
+      <View style={styles.overviewCard}>
       <Text style={styles.title}>Your Progress</Text>
 
       <Text style={styles.subtitle}>
@@ -122,6 +139,7 @@ const activeDates = new Set(workoutDates);
   until Level {level + 1}
 </Text>
 
+</View>
 </View>
 
 <View style={styles.statsCard}>
@@ -203,18 +221,29 @@ const activeDates = new Set(workoutDates);
           : 0;
 
       return (
-        <View key={day.key} style={styles.chartColumn}>
-          <Text style={styles.chartValue}>
+  <View
+    key={day.key}
+    style={styles.chartColumn}
+    accessible
+    accessibilityLabel={`${day.label}, ${day.minutes} ${
+      day.minutes === 1 ? 'minute' : 'minutes'
+    } exercised`}
+  >
+<Text style={styles.chartValue}>
             {day.minutes}
           </Text>
 
           <View style={styles.chartBarArea}>
-            <View
-              style={[
-                styles.chartBar,
-                { height: barHeight },
-              ]}
-            />
+            {day.minutes > 0 ? (
+              <View
+                style={[
+                  styles.chartBar,
+                  { height: barHeight },
+                ]}
+              />
+            ) : (
+              <View style={styles.emptyBar} />
+            )}
           </View>
 
           <Text style={styles.chartLabel}>
@@ -226,16 +255,154 @@ const activeDates = new Set(workoutDates);
   </View>
 </View>
 
-    </View>
-  );
-}
+{/* EIGHT-WEEK WORKOUT CHART */}
+<View style={styles.chartCard}>
+        <Text style={styles.levelText}>
+          {'Workout Activity\nLast 8 Weeks'}
+        </Text>
 
-const styles = StyleSheet.create({
+        {weeklyLoading ? (
+          <View style={styles.chartStatus}>
+            <ActivityIndicator size="large" color="#028A8A" />
+
+            <Text style={styles.subtitle}>
+              Loading workout activity...
+            </Text>
+          </View>
+        ) : weeklyError ? (
+          <View style={styles.chartStatus}>
+            <Text style={styles.chartErrorText}>
+              {weeklyError}
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void onRetryWeeklyCounts();
+              }}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryButtonText}>
+                Try Again
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+
+        <View style={styles.chartToggle}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: chartMetric === 'workouts',
+            }}
+            onPress={() => setChartMetric('workouts')}
+            style={[
+              styles.toggleButton,
+              chartMetric === 'workouts' && styles.toggleActive,
+            ]}
+          >
+            <Text style={[
+              styles.toggleText,
+              chartMetric === 'workouts' && styles.toggleTextActive,
+            ]}>
+              Workouts
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: chartMetric === 'minutes',
+            }}
+            onPress={() => setChartMetric('minutes')}
+            style={[
+              styles.toggleButton,
+              chartMetric === 'minutes' && styles.toggleActive,
+            ]}
+          >
+            <Text style={[
+              styles.toggleText,
+              chartMetric === 'minutes' && styles.toggleTextActive,
+            ]}>
+              Minutes
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.subtitle}>
+          {chartMetric === 'workouts'
+            ? 'Number of workouts completed each week'
+            : 'Total minutes exercised each week'}
+        </Text>
+
+  <View style={styles.chartRow}>
+  {weeklyCounts.map(week => {
+  const value = week[chartMetric];
+
+  const barHeight =
+    value > 0
+      ? Math.max(8, (value / maxWeeklyValue) * 140)
+      : 0;
+
+      const weekDate = new Date(
+        `${week.weekStart}T00:00:00`
+      );
+
+      return (
+        <View
+          key={week.weekStart}
+          style={styles.chartColumn}
+          accessible
+          accessibilityLabel={`Week of ${weekDate.toLocaleDateString(
+            'en-US',
+            { month: 'long', day: 'numeric' }
+          )}, ${value} ${
+            chartMetric === 'workouts'
+              ? value === 1 ? 'workout' : 'workouts'
+              : value === 1 ? 'minute' : 'minutes'
+          }`}
+        >
+          <Text style={styles.chartValue}>
+            {value}
+          </Text>
+
+          <View style={styles.chartBarArea}>
+            {value > 0 ? (
+              <View
+                style={[
+                  styles.chartBar,
+                  { height: barHeight },
+                ]}
+              />
+            ) : (
+              <View style={styles.emptyBar} />
+            )}
+          </View>
+
+      <Text style={styles.chartLabel}>
+        {weekDate.toLocaleDateString('en-US', {
+          month: 'short',
+        })}
+        {'\n'}
+        {weekDate.getDate()}
+      </Text>
+        </View>
+      );
+    })}
+    </View>
+    </>
+  )}
+  </View>
+
+      </View>
+    );
+  }
+
+  const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 20,
-    gap: 12,
+    backgroundColor: 'transparent',
+    gap: 16,
   },
 
   title: {
@@ -281,10 +448,12 @@ xpCard: {
     borderRadius: 6,
   },  
 
-statsCard: {
-  gap: 12,
-  marginTop: 8,
-},
+  statsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+    gap: 12,
+  },
 
 statsGrid: {
   flexDirection: 'row',
@@ -313,9 +482,8 @@ statValue: {
 calendarCard: {
   backgroundColor: '#FFFFFF',
   borderRadius: 18,
-  padding: 16,
+  padding: 20,
   gap: 12,
-  marginTop: 8,
 },
 
 calendarRow: {
@@ -362,20 +530,20 @@ calendarCheck: {
 chartCard: {
   backgroundColor: '#FFFFFF',
   borderRadius: 18,
-  padding: 16,
+  padding: 20,
   gap: 12,
-  marginTop: 8,
 },
 
 chartRow: {
   flexDirection: 'row',
   justifyContent: 'space-between',
-  alignItems: 'flex-end',
+  alignItems: 'flex-start',
   gap: 4,
 },
 
 chartColumn: {
   flex: 1,
+  minWidth: 0,
   alignItems: 'center',
   gap: 6,
 },
@@ -399,8 +567,86 @@ chartBar: {
   borderTopRightRadius: 6,
 },
 
+emptyBar: {
+  width: '65%',
+  height: 5,
+  backgroundColor: '#E4EDED',
+  borderWidth: 1,
+  borderColor: '#C9DADA',
+  borderRadius: 4,
+},
+
 chartLabel: {
   fontSize: 11,
   color: '#526666',
+  textAlign: 'center',
+  width: '100%',
+  lineHeight: 15,
+},
+
+chartToggle: {
+  flexDirection: 'row',
+  backgroundColor: '#F1F1F1',
+  borderRadius: 12,
+  padding: 4,
+  gap: 4,
+},
+
+toggleButton: {
+  flex: 1,
+  minHeight: 44,
+  paddingVertical: 10,
+  borderRadius: 9,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+toggleActive: {
+  backgroundColor: '#028A8A',
+},
+
+toggleText: {
+  fontSize: 14,
+  fontWeight: '600',
+  color: '#526666',
+},
+
+toggleTextActive: {
+  color: '#FFFFFF',
+},
+
+chartStatus: {
+  minHeight: 180,
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 12,
+  padding: 16,
+},
+
+chartErrorText: {
+  fontSize: 14,
+  color: '#526666',
+  textAlign: 'center',
+},
+
+retryButton: {
+  backgroundColor: '#028A8A',
+  paddingVertical: 12,
+  paddingHorizontal: 24,
+  borderRadius: 10,
+  minHeight: 44,
+  justifyContent: 'center',
+},
+
+retryButtonText: {
+  color: '#FFFFFF',
+  fontWeight: '600',
+  fontSize: 14,
+},
+overviewCard: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 18,
+  padding: 20,
+  gap: 12,
 },
 });
