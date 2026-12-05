@@ -31,7 +31,32 @@ export interface StreakResult {
   pendingMissedDay: string | null; // missed day that can still be made up today
 }
 
+// What happened on each day, for the streak calendar.
+//   workout       worked out (counted for the streak)
+//   made_up       missed a planned day, then made it up the next day
+//   frozen        missed a planned day, a freeze saved the streak
+//   missed        missed a planned day and the streak went back to 0
+//   make_up_open  missed yesterday's planned day, today is the last chance to make it up
+//   due           today is a planned day and they haven't worked out yet
+//   rest          not a planned day, no workout
+export type StreakDayStatus = "workout" | "made_up" | "frozen" | "missed" | "make_up_open" | "due" | "rest";
+
+export interface StreakDay {
+  date: string;
+  status: StreakDayStatus;
+}
+
 export function computeStreak(input: StreakInput): StreakResult {
+  return walkStreak(input).result;
+}
+
+// Every day from the first workout to today, oldest first. Same rules as computeStreak.
+export function streakDays(input: StreakInput): StreakDay[] {
+  const days = walkStreak(input).days;
+  return Object.keys(days).sort().map((date) => ({ date, status: days[date] }));
+}
+
+function walkStreak(input: StreakInput): { result: StreakResult; days: Record<string, StreakDayStatus> } {
   let freezesPerWeek = FREEZES_PER_WEEK;
   if (input.freezesPerWeek !== undefined) {
     freezesPerWeek = input.freezesPerWeek;
@@ -46,8 +71,12 @@ export function computeStreak(input: StreakInput): StreakResult {
 
   const days = Object.keys(workoutsOnDay).sort();
   if (days.length === 0) {
-    return { current: 0, best: 0, freezesLeft: freezesPerWeek, atRisk: false, pendingMissedDay: null };
+    return {
+      result: { current: 0, best: 0, freezesLeft: freezesPerWeek, atRisk: false, pendingMissedDay: null },
+      days: {},
+    };
   }
+  const status: Record<string, StreakDayStatus> = {};
 
   const freezesUsed: Record<string, number> = {}; // key is the Monday of the week
   let current = 0;
@@ -69,6 +98,7 @@ export function computeStreak(input: StreakInput): StreakResult {
         // this workout makes up for the missed day
         workouts--;
         current++;
+        status[missedDay] = "made_up";
         missedDay = null;
       } else if (!isToday) {
         // the grace day is over, try to use a freeze
@@ -76,8 +106,10 @@ export function computeStreak(input: StreakInput): StreakResult {
         const used = freezesUsed[week] || 0;
         if (used < freezesPerWeek) {
           freezesUsed[week] = used + 1;
+          status[missedDay] = "frozen";
         } else {
           current = 0;
+          status[missedDay] = "missed";
         }
         missedDay = null;
       }
@@ -88,8 +120,15 @@ export function computeStreak(input: StreakInput): StreakResult {
     // (one workout can't count for both the missed day and today, that's why we did workouts-- above)
     if (workouts > 0) {
       current++;
+      status[day] = "workout";
     } else if (isPlannedDay(day, input.plannedDays) && !isToday) {
       missedDay = day;
+      status[day] = "missed"; // changes to made_up or frozen if it gets saved later
+    } else if (isToday && isPlannedDay(day, input.plannedDays) && !(workoutsOnDay[day] > 0)) {
+      status[day] = "due";
+    } else {
+      // a workout that went to making up yesterday still shows as a workout on the calendar
+      status[day] = (workoutsOnDay[day] || 0) > 0 ? "workout" : "rest";
     }
 
     if (current > best) {
@@ -104,12 +143,17 @@ export function computeStreak(input: StreakInput): StreakResult {
   if (missedDay !== null) atRisk = true;
   if (isPlannedDay(input.today, input.plannedDays) && !workedOutToday) atRisk = true;
 
+  if (missedDay !== null) status[missedDay] = "make_up_open";
+
   return {
-    current: current,
-    best: best,
-    freezesLeft: Math.max(0, freezesPerWeek - usedThisWeek),
-    atRisk: atRisk,
-    pendingMissedDay: missedDay,
+    result: {
+      current: current,
+      best: best,
+      freezesLeft: Math.max(0, freezesPerWeek - usedThisWeek),
+      atRisk: atRisk,
+      pendingMissedDay: missedDay,
+    },
+    days: status,
   };
 }
 

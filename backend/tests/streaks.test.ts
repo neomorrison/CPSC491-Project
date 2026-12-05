@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, computeStreak, streakBonus, type Weekday } from "../supabase/functions/_shared/gamification/index.ts";
+import { addDays, computeStreak, streakBonus, streakDays, type Weekday } from "../supabase/functions/_shared/gamification/index.ts";
 
 // 2026-11-02 is a Monday.
 const MON = "2026-11-02";
@@ -86,6 +86,49 @@ describe("computeStreak", () => {
   it("ignores workouts dated in the future", () => {
     const r = computeStreak({ workoutDates: [day(0), day(5)], plannedDays: MWF, today: day(0) });
     expect(r.current).toBe(1);
+  });
+});
+
+describe("streakDays", () => {
+  const statuses = (dates: string[], today: string, freezesPerWeek?: number) =>
+    streakDays({ workoutDates: dates, plannedDays: MWF, today, freezesPerWeek }).map((d) => d.status);
+
+  it("is empty with no workouts", () => {
+    expect(streakDays({ workoutDates: [], plannedDays: MWF, today: MON })).toEqual([]);
+  });
+
+  it("lists every day from the first workout to today", () => {
+    const days = streakDays({ workoutDates: [day(0), day(2)], plannedDays: MWF, today: day(2) });
+    expect(days.map((d) => d.date)).toEqual([day(0), day(1), day(2)]);
+    expect(days.map((d) => d.status)).toEqual(["workout", "rest", "workout"]);
+  });
+
+  it("marks a missed day that a freeze saved", () => {
+    // Mon worked out, Wed missed, Thu nothing, Fri worked out
+    expect(statuses([day(0), day(4)], day(4))).toEqual(["workout", "rest", "frozen", "rest", "workout"]);
+  });
+
+  it("marks a missed day that was made up the next day", () => {
+    // Wed missed, Thu's workout makes it up
+    expect(statuses([day(0), day(3)], day(3))).toEqual(["workout", "rest", "made_up", "workout"]);
+  });
+
+  it("marks a missed day as missed when there was no freeze to save it", () => {
+    expect(statuses([day(0), day(4)], day(4), 0)).toEqual(["workout", "rest", "missed", "rest", "workout"]);
+  });
+
+  it("shows when today is the last chance to make up yesterday", () => {
+    expect(statuses([day(0)], day(3))).toEqual(["workout", "rest", "make_up_open", "rest"]);
+  });
+
+  it("shows a planned day that hasn't happened yet as due", () => {
+    expect(statuses([day(0)], day(2))).toEqual(["workout", "rest", "due"]);
+  });
+
+  it("agrees with computeStreak", () => {
+    const input = { workoutDates: [day(0), day(4), day(9)], plannedDays: MWF, today: day(10) };
+    const missed = streakDays(input).filter((d) => d.status === "make_up_open").map((d) => d.date);
+    expect(missed).toEqual(computeStreak(input).pendingMissedDay ? [computeStreak(input).pendingMissedDay] : []);
   });
 });
 
