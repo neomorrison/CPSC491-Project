@@ -66,9 +66,7 @@ export default function ProfileExtras({
         // Appearance tab 
         {
             title: 'Appearance' as const, 
-            subtitle: `${availableUnlocks} ${
-            availableUnlocks === 1 ? 'unlock' : 'unlocks'
-            } ready`, 
+            subtitle: `${availableUnlocks} available`, 
              fill: '#F3A7EF', 
              stroke: '#FF72BE', 
         }, 

@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   AppState,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -13,6 +14,7 @@ import {
 import { supabase } from '../lib/supabase';
 import WelcomeScreen from '../screens/WelcomeScreen';
 import LoginScreen from '../screens/LoginScreen';
+import PasswordScreen from '../screens/PasswordScreen';
 
 /**
  * Controls access to the signed-in app.
@@ -29,7 +31,7 @@ export default function AuthGate({
   const [checking, setChecking] = useState(true);
 
   // Used only when signed out to switch between signup and login.
-  const [screen, setScreen] = useState<'welcome' | 'login'>('welcome');
+  const [screen, setScreen] = useState<'welcome' | 'login' | 'recover'>('welcome');
 
   // Session-restoration errors are separate from errors in the login form.
   const [sessionError, setSessionError] = useState('');
@@ -118,6 +120,15 @@ export default function AuthGate({
     );
   }
 
+  if (screen === 'recover') {
+  return (
+    <PasswordScreen
+      initialMode="recover"
+      onBack={() => setScreen('login')}
+    />
+  );
+}
+
   // A valid session opens MainApp, passed into AuthGate as children.
   // The user ID key resets the app's component state if accounts change.
   if (session) {
@@ -141,7 +152,16 @@ export default function AuthGate({
       {screen === 'welcome' ? (
         <WelcomeScreen onLogin={() => setScreen('login')} />
       ) : (
-        <LoginScreen onSignUp={() => setScreen('welcome')} />
+        <>
+  <LoginScreen onSignUp={() => setScreen('welcome')} />
+  <Pressable
+    accessibilityRole="button"
+    onPress={() => setScreen('recover')}
+    style={{ padding: 14, alignItems: 'center' }}
+  >
+    <Text style={{ color: '#006868', fontWeight: '600' }}>Forgot password?</Text>
+  </Pressable>
+</>
       )}
     </View>
   );

@@ -1,8 +1,11 @@
 // Bottom of the homescreen summary 
 
 import { useId } from 'react';
+import { WIDGET_IDS } from '../lib/homeWidgets';
+import type { WidgetId } from '../lib/homeWidgets';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import XpIcon from '../../assets/XP Icon.svg';
 import Svg, {
     Circle, 
     Defs, 
@@ -13,6 +16,7 @@ import Svg, {
 } from 'react-native-svg'; 
 
 type Props = {
+    visibleWidgets?: readonly WidgetId[];
     weeklyWorkouts: number; 
     weeklyTarget: number; 
     totalXp: number; 
@@ -147,6 +151,7 @@ function StreakValue({ days }: { days: number }) {
 }
 
 export default function HomeSummary({
+  visibleWidgets = WIDGET_IDS,
   weeklyWorkouts,
   weeklyTarget,
   totalXp,
@@ -185,82 +190,95 @@ export default function HomeSummary({
   return (
     <View style={styles.container}>
       {/* Weekly workout goal. */}
-      <View style={styles.weeklySection}>
-        <Text style={styles.weeklyTitle}>Weekly Goal</Text>
+      {visibleWidgets.includes('weekly_goal') && (
+        <View style={styles.weeklySection}>
+          <Text style={styles.weeklyTitle}>Weekly Goal</Text>
 
-        <Text style={styles.weeklyAmount}>
-          {target > 0
-            ? `${weeklyWorkouts} of ${target} workouts`
-            : 'Set your weekly goal'}
-        </Text>
+          <Text style={styles.weeklyAmount}>
+            {target > 0
+              ? `${weeklyWorkouts} of ${target} workouts`
+              : 'Set your weekly goal'}
+          </Text>
 
-        <View style={styles.progressRow}>
-          <View
-            style={styles.track}
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel="Weekly workout goal"
-            accessibilityValue={{
-              min: 0,
-              max: 100,
-              now: Math.round(progress * 100),
-            }}
-          >
-            {progress > 0 && (
-              <LinearGradient
-                colors={['#FF72BE', '#E8742B']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={[
-                  styles.goalFill,
-                  { width: `${progress * 100}%` },
-                ]}
-              />
+          <View style={styles.progressRow}>
+            <View
+              style={styles.track}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Weekly workout goal"
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(progress * 100),
+              }}
+            >
+              {progress > 0 && (
+                <LinearGradient
+                  colors={['#FF72BE', '#E8742B']}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={[
+                    styles.goalFill,
+                    { width: `${progress * 100}%` },
+                  ]}
+                />
+              )}
+            </View>
+
+            {weeklyRewardXp !== undefined && (
+              <Text style={styles.smallText}>
+                +{weeklyRewardXp} XP
+              </Text>
             )}
           </View>
 
-          {weeklyRewardXp !== undefined && (
-            <Text style={styles.smallText}>
-              +{weeklyRewardXp} XP
-            </Text>
-          )}
+          <Text style={styles.smallText}>{goalCaption}</Text>
         </View>
-
-        <Text style={styles.smallText}>{goalCaption}</Text>
-      </View>
+      )}
 
       {/* Milestone card beside the streak and total XP cards. */}
       <View style={styles.cards}>
-        <View style={styles.milestoneCard}>
-          <Text style={styles.milestoneTitle}>Next Milestone</Text>
-          <Text style={styles.levelTitle}>Level {level + 1}</Text>
+        {visibleWidgets.includes('level') && (
+          <View style={styles.milestoneCard}>
+            <Text style={styles.milestoneTitle}>Next Milestone</Text>
+            <Text style={styles.levelTitle}>Level {level + 1}</Text>
 
-          <View style={styles.centered}>
-            <MilestoneRing
-              value={xpIntoLevel}
-              total={xpForNextLevel}
-            />
+            <View style={styles.centered}>
+              <MilestoneRing
+                value={xpIntoLevel}
+                total={xpForNextLevel}
+              />
 
-            <Text style={styles.rankText}>
-              Current Rank:{'\n'}{rank}
-            </Text>
-          </View>
-
-          <Text style={styles.unlockText}>{frameCaption}</Text>
-        </View>
-
-        <View style={styles.rightColumn}>
-          <View style={styles.streakCard}>
-            <Text style={styles.streakTitle}>Current Streak</Text>
-
-            <StreakValue days={streak} />
-
-            <View style={styles.bestPill}>
-              <Text style={styles.bestText}>
-                Best {bestStreak ?? '—'}
+              <Text style={styles.rankText}>
+                Current Rank:{'\n'}{rank}
               </Text>
             </View>
+
+            <Text style={styles.unlockText}>{frameCaption}</Text>
           </View>
+        )}
+
+        <View
+          style={
+            visibleWidgets.includes('level')
+              ? styles.rightColumn
+              : { width: '54%', maxWidth: 220, gap: 18 }
+          }
+        >
+
+          {visibleWidgets.includes('streak') && (
+            <View style={styles.streakCard}>
+              <Text style={styles.streakTitle}>Current Streak</Text>
+
+              <StreakValue days={streak} />
+
+              <View style={styles.bestPill}>
+                <Text style={styles.bestText}>
+                  Best {bestStreak ?? '—'}
+                </Text>
+              </View>
+            </View>
+          )}
 
           <LinearGradient
             colors={['#EF6006', '#EF6006', '#F3A7EF']}
@@ -269,7 +287,9 @@ export default function HomeSummary({
             end={{ x: 1, y: 0.5 }}
             style={styles.totalCard}
           >
-            <View style={styles.xpIconPlaceholder} />
+            <View style={styles.xpIconPlaceholder}>
+              <XpIcon width={20} height={24} />
+            </View>
 
             <Text style={styles.totalAmount}>
               {totalXp.toLocaleString()}
@@ -460,6 +480,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     marginBottom: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   totalAmount: {

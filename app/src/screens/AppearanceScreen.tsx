@@ -25,13 +25,12 @@ import ProfileIdentity from '../components/ProfileIdentity';
 import {
   AVATARS,
   FRAMES,
+  AVATAR_LEVELS,
+  FRAME_LEVELS,
   getAvatar,
   getFrame,
 } from '../theme/profileRewards';
-import type {
-  AvatarId,
-  FrameId,
-} from '../theme/profileRewards';
+import type { AvatarId, FrameId } from '../theme/profileRewards';
 
 type Props = {
   displayName: string;
@@ -40,24 +39,8 @@ type Props = {
 };
 
 type Tab = 'Themes' | 'Avatars' | 'Frames';
-const PREVIEW_ALL_THEMES = true; 
-// Appearance rewards unlock through levels.
-// Starter choices remain available from Level 1.
-const AVATAR_LEVELS: Record<string, number> = {
-  initials: 1,
-  pink: 1,
-  mint: 1,
-  orange: 1,
-  lime: 15,
-  aqua: 20,
-};
+const PREVIEW_ALL_THEMES = false; 
 
-const FRAME_LEVELS: Record<string, number> = {
-  minimal: 1,
-  flare: 5,
-  orbit: 10,
-  aurora: 15,
-};
 
 function LockIcon() {
   return (
@@ -307,7 +290,9 @@ if (
                     ]}
                   />
 
-                  <Text style={styles.tabText}>{item}</Text>
+                  <Text style={styles.tabText}>
+                     {item === 'Themes' ? 'Profile Themes' : item}
+                  </Text>
                 </Pressable>
               ))}
             </LinearGradient>

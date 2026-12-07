@@ -9,9 +9,12 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   challengeRequirement,
+  currentEnrollment,
   errorMessage,
   fetchChallenges,
   joinChallenge,
+  leaveChallenge,
+  localToday,
 } from '../lib/challenges';
 import type { ChallengeData } from '../lib/challenges';
 
@@ -111,13 +114,13 @@ export default function ChallengesScreen({
     : 0;
   const challenge = challenges[currentIndex];
 
-  // The service orders enrollments newest first.
-  const enrollment = data?.enrollments.find(
-    item => item.challenge_id === challenge?.id
-  );
+  // Only this day's/week's row counts, so a finished daily or weekly challenge can be joined again.
+  const enrollment = challenge
+    ? currentEnrollment(data?.enrollments ?? [], challenge.id, localToday())
+    : undefined;
 
-  const completed = Boolean(enrollment?.completed_at);
-  const enrolled = enrollment?.status === 'active' && !completed;
+  const completed = enrollment?.status === 'completed';
+  const enrolled = enrollment?.status === 'active';
 
   // Browse every regular medal, independently of challenge covers.
 const medals = data?.medals.filter(
@@ -168,6 +171,26 @@ const medalEarned = Boolean(
           errorMessage(caught)
         }`
       );
+    } finally {
+      joiningRef.current = false;
+      setJoining(false);
+    }
+  }
+
+  async function leave() {
+    if (!challenge || joiningRef.current || !enrolled) return;
+
+    joiningRef.current = true;
+    setJoining(true);
+    setError('');
+    setNotice('');
+
+    try {
+      await leaveChallenge(challenge.id);
+      setNotice('You left the challenge.');
+      setData(await fetchChallenges());
+    } catch (caught: unknown) {
+      setError(errorMessage(caught));
     } finally {
       joiningRef.current = false;
       setJoining(false);
@@ -415,6 +438,17 @@ const medalEarned = Boolean(
           : 'Join challenge'}
   </Text>
 </Pressable>
+
+      {enrolled && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: joining }}
+          disabled={joining}
+          onPress={leave}
+        >
+          <Text style={[styles.progress, styles.leaveLink]}>Leave challenge</Text>
+        </Pressable>
+      )}
 
       <Text style={styles.progress}>
         {completed
@@ -797,6 +831,9 @@ questReward: {
     lineHeight: 17,
     color: '#727272',
     textAlign: 'center',
+  },
+  leaveLink: {
+    textDecorationLine: 'underline',
   },
   position: {
     fontFamily: 'Inter_500Medium',

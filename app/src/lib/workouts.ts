@@ -147,7 +147,10 @@ export function rankFor(level: number): string {
 export async function fetchProgress(): Promise<Progress> {
   const userId = await signedInUserId();
 
-  const [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals, allChallenges] = await Promise.all([
+   const [
+    progress, streak, profile, goal, medals, challenges, allMedals,
+    latest, goals, allChallenges, allLongTermChallenges, earnedLongTermChallenges,
+  ] = await Promise.all([
     supabase.from('user_progress').select('total_xp, level').eq('user_id', userId).maybeSingle(),
     supabase.from('streaks').select('current_streak, best_streak').eq('user_id', userId).maybeSingle(),
     supabase.from('profiles').select('planned_days').eq('id', userId).single(),
@@ -158,17 +161,25 @@ export async function fetchProgress(): Promise<Progress> {
       .eq('type', 'workouts_per_week')
       .eq('status', 'active')
       .maybeSingle(),
-    supabase.from('user_achievements').select('achievement_id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase
+      .from('user_achievements')
+      .select('achievement_id, achievements!inner (id)', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('achievements.category', 'medal'), 
     supabase
       .from('user_challenges')
       .select('challenge_id')
       .eq('user_id', userId)
       .eq('status', 'completed'),
-    supabase.from('achievements').select('id', { count: 'exact', head: true }),
+    supabase
+      .from('achievements')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', 'medal'),
     supabase
       .from('user_achievements')
-      .select('achievement_id, achievements (name)')
+      .select('achievement_id, achievements!inner  (name)')
       .eq('user_id', userId)
+      .eq('achievements.category', 'medal')
       .order('unlocked_at', { ascending: false })
       .limit(3),
     supabase
@@ -176,10 +187,24 @@ export async function fetchProgress(): Promise<Progress> {
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
       .eq('status', 'active'),
-    supabase.from('challenges').select('id', { count: 'exact', head: true }).eq('active', true),
-  ]);
+        supabase.from('challenges').select('id', { count: 'exact', head: true }).eq('active', true),
+    // Long-term challenges are stored in the achievements catalog.
+    supabase
+      .from('achievements')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', 'challenge'),
+    supabase
+      .from('user_achievements')
+      .select('achievement_id, achievements!inner (id)', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('achievements.category', 'challenge'),
 
-  for (const result of [progress, streak, profile, goal, medals, challenges, allMedals, latest, goals, allChallenges]) {
+  ]); 
+
+  for (const result of [
+    progress, streak, profile, goal, medals, challenges, allMedals,
+    latest, goals, allChallenges, allLongTermChallenges, earnedLongTermChallenges,
+  ]) {
     if (result.error) throw result.error;
   }
 
@@ -209,8 +234,11 @@ export async function fetchProgress(): Promise<Progress> {
     activeGoals: goals.count ?? 0,
     weeklyGoalXp: goal.data ? WEEKLY_GOAL_XP : undefined,
     // you can join a challenge again after finishing it, so count each one once
-    challengesCompleted: new Set((challenges.data ?? []).map(row => row.challenge_id)).size,
-    challengesTotal: allChallenges.count ?? 0,
+    challengesCompleted:
+      new Set((challenges.data ?? []).map(row => row.challenge_id)).size +
+      (earnedLongTermChallenges.count ?? 0),
+    challengesTotal:
+      (allChallenges.count ?? 0) + (allLongTermChallenges.count ?? 0),
   };
 }
 

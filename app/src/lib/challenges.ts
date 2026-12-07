@@ -121,6 +121,42 @@ export async function joinChallenge(
   if (error) throw error;
 }
 
+// no penalty, the backend just marks it abandoned. they can join again in the same week/day
+export async function leaveChallenge(
+  challengeId: string
+): Promise<void> {
+  await userId();
+
+  const { error } = await supabase.rpc('leave_challenge', {
+    p_challenge_id: challengeId,
+  });
+
+  if (error) throw error;
+}
+
+// today on this device as YYYY-MM-DD
+export function localToday(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// the user's row for this challenge in the current day/week, if they're in it or finished it.
+// rows from older periods (or ones they left) don't count, so daily and weekly challenges
+// can be joined again once a new period starts
+export function currentEnrollment(
+  enrollments: Enrollment[],
+  challengeId: string,
+  today: string
+): Enrollment | undefined {
+  return enrollments.find(
+    item =>
+      item.challenge_id === challengeId &&
+      item.end_date >= today &&
+      (item.status === 'active' || item.status === 'completed')
+  );
+}
+
 export function challengeRequirement(challenge: Challenge): string {
   const activity =
     challenge.metric === 'minutes'

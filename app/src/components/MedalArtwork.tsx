@@ -17,6 +17,7 @@ const MEDAL_IMAGES: Record<string, ImageSourcePropType> = {
   early_bird: require('../../assets/Early Bird Medal.png'),
   fresh_air: require('../../assets/Fresh Air Medal.png'),
   finding_balance: require('../../assets/Finding Balance Medal.png'),
+  good_form: require('../../assets/Good Form Medal.png'),
 };
 
 export default function MedalArtwork({

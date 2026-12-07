@@ -11,7 +11,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import ProfileCard from '../components/ProfileCard';
 import ProfileExtras from '../components/ProfileExtras';
 import AppearanceScreen from './AppearanceScreen';
-import { getProfileTheme } from '../theme/profileThemes';
+import { getProfileTheme, PROFILE_THEMES } from '../theme/profileThemes';
+import { AVATAR_LEVELS, FRAME_LEVELS } from '../theme/profileRewards';
 import ProfileIdentity from '../components/ProfileIdentity';
 import { fetchAppearance } from '../lib/appearance';
 import { supabase } from '../lib/supabase';
@@ -465,6 +466,11 @@ if (profileSection === 'AI connections') {
         />
 
       <ProfileExtras
+      availableUnlocks={[
+          ...PROFILE_THEMES.map(theme => theme.minimumLevel),
+          ...Object.values(AVATAR_LEVELS),
+          ...Object.values(FRAME_LEVELS),
+          ].filter(minimumLevel => level >= minimumLevel).length}
          medals={latestMedals}
          activeGoals={goalCount}
          onOpen={destination => {
