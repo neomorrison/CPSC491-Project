@@ -289,6 +289,7 @@ async function saveWorkout(details: {
   outdoor: boolean;
   intensity: 'Light' | 'Moderate' | 'Hard';
   date: string;
+  startedAt: string | null;
   exercises: {
     id: number;
     name: string;
@@ -369,6 +370,7 @@ try {
   const workoutData = {
     title: finalWorkoutName,
     minutes,
+    startedAt: details.startedAt,
     date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
     workoutType: details.workoutType,
     outdoor: details.outdoor,
@@ -919,6 +921,17 @@ groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
             })()}
           </Text>
 
+          {workout.startedAt && (
+  <Text style={styles.caption}>
+    Start Time: {(() => {
+      const [hours, minutes] = workout.startedAt.split(':');
+      const hour = Number(hours);
+      const period = hour >= 12 ? 'PM' : 'AM';
+
+      return `${hour % 12 || 12}:${minutes} ${period}`;
+    })()}
+  </Text>
+)}
           {workout.workoutType && (
             <Text style={styles.body}>
               Type: {workout.workoutType}
