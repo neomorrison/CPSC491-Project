@@ -14,8 +14,8 @@ import AuthGate from './src/components/AuthGate';
 import OAuthConsentScreen from './src/screens/OAuthConsentScreen';
 import { pendingConsentId } from './src/lib/oauthConsent';
 import HomeCustomizeButton from './src/components/HomeCustomizeButton';
-import { WIDGET_IDS } from './src/lib/homeWidgets';
-import type { WidgetId } from './src/lib/homeWidgets';
+import { DEFAULT_HOME_LAYOUT } from './src/lib/homeWidgets';
+import type { HomeLayout } from './src/lib/homeWidgets';
 import { supabase } from './src/lib/supabase';
 import {
   fetchProfile,
@@ -115,8 +115,8 @@ function MainApp() {
   | 'Achievements'
   | 'FormCheck'
 >('Home');
-const [visibleHomeWidgets, setVisibleHomeWidgets] =
-  useState<WidgetId[]>([...WIDGET_IDS]);
+// Start with the original layout until the saved preferences load.
+const [homeLayout, setHomeLayout] = useState<HomeLayout>(DEFAULT_HOME_LAYOUT);
 
 const [medalsReturn, setMedalsReturn] = useState<
   'Home' | 'Profile' | 'Challenges'
@@ -210,16 +210,24 @@ async function saveProfile(changes: ProfileChanges) {
         const weeklyRequest = refreshWeeklyCounts();
 
         try {
-          const [nextProgress, nextWorkouts, nextPlan] =
-            await Promise.all([
-              fetchProgress(),
-              fetchWorkouts(),
-              fetchTodaysPlan(),
-            ]);
+                    // Let workout history and progress load if the plan request fails.
+          const [nextProgress, nextWorkouts, planResult] = await Promise.all([
+            fetchProgress(),
+            fetchWorkouts(),
+            fetchTodaysPlan().then(
+              plan => ({ ok: true as const, plan }),
+              error => ({ ok: false as const, error }),
+            ),
+          ]);
 
           setProgress(nextProgress);
           setWorkouts(nextWorkouts);
-          setTodaysPlan(nextPlan);
+
+          if (planResult.ok) {
+            setTodaysPlan(planResult.plan);
+          } else {
+            console.warn('Could not load today’s workout plan', planResult.error);
+          }
         } catch (error) {
           notify(
             'Could not load your progress',
@@ -609,17 +617,17 @@ if (profileError) {
     }
     actions={
       <ScreenActions
-        leadingAction={<HomeCustomizeButton onChange={setVisibleHomeWidgets} />}
+        leadingAction={<HomeCustomizeButton onChange={setHomeLayout} />}
         onNavigate={destination => setScreen(destination)}
         onChallenges={() => setScreen('Challenges')}
       />
     }
     onChallenges={() => setScreen('Challenges')}
 
-
-    summary={
+    summary={workout =>
        <HomeSummary
-          visibleWidgets={visibleHomeWidgets}
+          layout={homeLayout}
+          workout={workout}
           weeklyWorkouts={weeklyWorkouts.length}
           weeklyTarget={target}
           totalXp={xp}
@@ -666,6 +674,14 @@ if (profileError) {
            xpIntoLevel={levelXp}
            xpForNextLevel={nextLevelXp}
            onSaveProfile={saveProfile}
+          onWorkoutPlanSaved={() => {
+             // Reload today's card without touching workout history or goal state.
+             void fetchTodaysPlan()
+               .then(setTodaysPlan)
+               .catch(() => {
+                 notify('Workout plan saved', 'Home could not refresh. Reopen the app to reload it.');
+               });
+           }}
            onOpenAchievements={() => {
            setMedalsReturn('Profile');
            setScreen('Achievements');
