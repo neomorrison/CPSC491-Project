@@ -25,6 +25,7 @@ export type SavedWorkout = {
   minutes: number;
   xpEarned: number;
   date: string; // YYYY-MM-DD
+  startedAt?: string | null; // HH:MM
   workoutType?: WorkoutType;
   outdoor?: boolean;
   intensity?: Intensity;
@@ -54,6 +55,7 @@ export type NewWorkout = {
   title: string;
   minutes: number;
   date: string; // YYYY-MM-DD
+  startedAt?: string | null; // HH:MM
   workoutType: WorkoutType;
   outdoor?: boolean; // the "Outdoors" toggle. Hikes count as outdoor either way
   goodFormReps?: number; // full depth reps, when the set came from the squat form check
@@ -267,6 +269,7 @@ export async function fetchWorkouts(): Promise<SavedWorkout[]> {
       0
     ),
     date: row.workout_date,
+    startedAt: row.started_at?.slice(0, 5) ?? null,
     workoutType: TYPE_FROM_DB[row.type],
     outdoor: row.outdoor ?? false,
     intensity: row.effort ? INTENSITY_FROM_DB[row.effort] : undefined,
@@ -289,6 +292,7 @@ function toBackend(workout: NewWorkout) {
     type: TYPE_TO_DB[workout.workoutType],
     title: workout.title.trim() || null,
     date: workout.date,
+    startedAt: workout.startedAt ?? null,
     minutes: workout.minutes,
     outdoor: workout.outdoor === true,
     goodFormReps: workout.goodFormReps ?? null,

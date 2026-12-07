@@ -263,6 +263,7 @@ async function saveWorkout(details: {
   outdoor: boolean;
   intensity: 'Light' | 'Moderate' | 'Hard';
   date: string;
+  startedAt: string | null;
   exercises: {
     id: number;
     name: string;
@@ -343,6 +344,7 @@ try {
   const workoutData = {
     title: finalWorkoutName,
     minutes,
+    startedAt: details.startedAt,
     date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
     workoutType: details.workoutType,
     outdoor: details.outdoor,
