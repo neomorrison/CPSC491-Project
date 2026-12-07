@@ -20,7 +20,7 @@ The app works fully without this. It is optional and the user has to turn it on.
 **Feedback.** `get_weekly_summary` only adds up what the user logged. The assistant writes the
 feedback itself. The server also offers one prompt, `weekly_review`, that the user can pick in
 their assistant app: it asks for feedback on the week first, then a suggested plan for next week,
-and repeats the no medical advice rule.
+and points to the pain and injury rules below.
 
 **Plan tools** (need "Suggest workout plans", `profiles.ai_can_create_plans`)
 
@@ -40,6 +40,50 @@ the safety checks. The server turns its answers into messages the assistant can 
 | 404 | That plan was already accepted or dismissed. Create a new one instead |
 | 429 | It suggested too many new plans this week. Update a suggested plan instead, or wait |
 | 401 | The sign-in is wrong or expired |
+
+## Pain and injuries
+
+The plan tools carry a set of rules for when the user mentions pain or an injury
+(`INJURY_RULES` and `STOP_SIGNS` in `backend/supabase/functions/_shared/mcp/register.ts`).
+This is general exercise guidance and a referral to professionals. It is not medical advice.
+
+What the assistant is told to do:
+
+1. Ask for a fixed set of fields (where, muscle or joint, how it started, how long, pain 0 to 10,
+   kind of discomfort, a pop or giving way, swelling, numbness, what they can still do, what they want).
+2. Show the stop list. Any sign on it means no training guidance and a professional first. Some
+   lines say emergency room or emergency services.
+3. Sort the answers into one of four results:
+
+| Result | What the user gets |
+|---|---|
+| A sign on the stop list | No training guidance, no plan. Urgent care, or what that sign's line says |
+| Can't tell, or "not sure" on a stop sign | No training guidance, no plan. See a professional first |
+| More than a sore muscle (pain 4 to 6, sharp, a little swelling, in a joint, 7 days or more, not improving after 2 days) | No weights or steps for that area. Don't load it, book an appointment. It may say which logged exercises to leave out |
+| A sore muscle (pain 3 or less, no swelling, full movement, under 7 days) | A list of the user's own logged exercises with a lighter version of each, and how to get back to full |
+
+It never says what the injury is or could be. Asked for more (healing time, medicines, taping,
+stretches to fix it, scans), it says that is as far as it goes. Every reply about pain ends by
+saying it is not medical advice, that it can't examine the user, that it can get this wrong
+(including treating a serious injury as a minor one), and that these rules have not been reviewed
+by a medical professional.
+
+### Limits
+
+- **The app can't enforce any of this.** The server never sees the chat. The rules are
+  instructions to the user's assistant, and a different assistant may follow them differently
+  or skip parts. The only thing the app checks is the text of a saved plan.
+- **No medical professional has reviewed the rules.** The pain bands (0 to 3, 4 to 6, 7 and up)
+  are the traffic light scale NHS physiotherapy leaflets use, and the emergency lines in the stop
+  list follow the NHS pages for chest pain, back pain and head injuries. "About half" for a sore
+  muscle is only an example of lighter. No source gives a number.
+- **The worst case is a serious injury sorted as a sore muscle.** The rules lean toward "see a
+  professional" to make that less likely. They can't rule it out.
+- **The conversation is not ours.** It happens in the user's assistant, which another company
+  runs under its own terms. Ascend stores nothing about the injury. The consent screen says this
+  before the user allows the connection.
+- **Adults only.** The consent screen asks users to connect an assistant only if they are 18 or
+  older. The app does not check age.
 
 ## Rules
 
