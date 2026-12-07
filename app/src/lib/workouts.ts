@@ -313,6 +313,45 @@ async function backendError(error: unknown): Promise<Error> {
   return new Error('Could not reach the server. Check your connection and try again.');
 }
 
+// ---- Streak calendar (for Progress / Home) ----
+// workout       worked out
+// made_up       missed a planned day, made it up the next day
+// frozen        missed a planned day, a freeze saved the streak
+// missed        missed a planned day, the streak reset
+// make_up_open  missed yesterday, working out today still saves it
+// due           planned for today, not done yet
+// rest          not a planned day
+export type StreakDayStatus = 'workout' | 'made_up' | 'frozen' | 'missed' | 'make_up_open' | 'due' | 'rest';
+
+export type StreakCalendar = {
+  today: string; // YYYY-MM-DD in the user's time zone
+  current: number;
+  best: number;
+  freezesLeft: number; // this week (you get 1 a week)
+  atRisk: boolean; // true = they need to work out today to keep the streak
+  pendingMissedDay: string | null; // the missed day today's workout would make up
+  days: { date: string; status: StreakDayStatus }[]; // oldest first. days before the first workout aren't in here
+};
+
+// days = how far back to go (35 = 5 weeks, max 366)
+export async function fetchStreakCalendar(days = 35): Promise<StreakCalendar> {
+  const { data, error } = await supabase.functions.invoke('streak-calendar', {
+    body: { days },
+  });
+
+  if (error) throw await backendError(error);
+
+  return {
+    today: data.today,
+    current: data.current ?? 0,
+    best: data.best ?? 0,
+    freezesLeft: data.freezesLeft ?? 0,
+    atRisk: Boolean(data.atRisk),
+    pendingMissedDay: data.pendingMissedDay ?? null,
+    days: data.days ?? [],
+  };
+}
+
 // Sends a new workout to the backend, which works out the XP, streak and rewards
 export async function logWorkout(workout: NewWorkout): Promise<WorkoutReward> {
   const { data, error } = await supabase.functions.invoke('log-workout', {
