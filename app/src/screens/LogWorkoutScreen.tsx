@@ -38,6 +38,7 @@ type LogWorkoutScreenProps = {
     outdoor: boolean;
     intensity: 'Light' | 'Moderate' | 'Hard';
     date: string;
+    startedAt: string | null;
     exercises: {
       id: number;
       name: string;
@@ -85,6 +86,20 @@ const [workoutDate, setWorkoutDate] = useState(() => {
     today.getFullYear(),
   ].join('/');
 });
+
+const [workoutTime, setWorkoutTime] = useState(() => {
+  const now = new Date();
+
+  return [
+    String(now.getHours() % 12 || 12).padStart(2, '0'),
+    String(now.getMinutes()).padStart(2, '0'),
+  ].join(':');
+});
+
+const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>(
+  () => new Date().getHours() >= 12 ? 'PM' : 'AM'
+);
+const [timeError, setTimeError] = useState('');
 const [notes, setNotes] = useState('');
 
 type ExerciseEntry = {
@@ -114,6 +129,20 @@ useEffect(() => {
 
   const [year, month, day] = editingWorkout.date.split('-');
   setWorkoutDate(`${month}/${day}/${year}`);
+
+  if (editingWorkout.startedAt) {
+    const [hours, minutes] = editingWorkout.startedAt.split(':');
+    const hour = Number(hours);
+
+    setWorkoutTime(
+      `${String(hour % 12 || 12).padStart(2, '0')}:${minutes}`
+    );
+
+    setTimePeriod(hour >= 12 ? 'PM' : 'AM');
+  } else {
+    setWorkoutTime('');
+    setTimePeriod('AM');
+  }
 
   setNotes(editingWorkout.notes ?? '');
 
@@ -162,6 +191,28 @@ const updateExercise = (
 };
 
 const handleSave = () => {
+
+const enteredTime = workoutTime.trim();
+let formattedTime: string | null = null;
+
+if (enteredTime !== '') {
+  const timeMatch = /^(0?[1-9]|1[0-2]):([0-5]\d)$/.exec(enteredTime);
+
+  if (!timeMatch) {
+    setTimeError('Enter a valid time, such as 07:30.');
+    return;
+  }
+
+  const hour = Number(timeMatch[1]);
+  const minutes = timeMatch[2];
+
+  const hour24 = (hour % 12) + (timePeriod === 'PM' ? 12 : 0);
+
+  formattedTime = `${String(hour24).padStart(2, '0')}:${minutes}`;
+}
+
+setTimeError('');
+
   const formattedExercises = exercises
     .filter(exercise => exercise.name.trim() !== '')
     .map(exercise => ({
@@ -183,6 +234,7 @@ const handleSave = () => {
       outdoor: outdoor || workoutType === 'Hiking',
       intensity,
       date: formattedDate,
+      startedAt: formattedTime,
       exercises: formattedExercises,
       notes: notes.trim(),
     });
@@ -249,6 +301,54 @@ const handleSave = () => {
         style={styles.input}
       />
 
+<Text style={styles.label}>Start Time (optional)</Text>
+
+<View style={styles.timeRow}>
+  <TextInput
+    accessibilityLabel="Workout start time"
+    placeholder="HH:MM"
+    value={workoutTime}
+    onChangeText={setWorkoutTime}
+    maxLength={5}
+    style={[styles.input, { flex: 1, minWidth: 0 }]}
+  />
+
+  {(['AM', 'PM'] as const).map(period => (
+    <Pressable
+      key={period}
+      accessibilityRole="button"
+      accessibilityState={{
+        selected: timePeriod === period,
+      }}
+      onPress={() => setTimePeriod(period)}
+      style={[
+        styles.periodButton,
+        timePeriod === period && styles.periodSelected,
+      ]}
+    >
+      <Text
+        style={[
+          styles.periodText,
+          timePeriod === period && styles.periodTextSelected,
+        ]}
+      >
+        {period}
+      </Text>
+    </Pressable>
+  ))}
+</View>
+
+<Text style={{ fontSize: 12, color: '#526666' }}>
+  Example: 07:30 AM. Leave blank if unknown.
+</Text>
+{timeError !== '' && (
+  <Text
+    accessibilityRole="alert"
+    style={{ color: '#B42318', fontSize: 12 }}
+  >
+    {timeError}
+  </Text>
+)}
       <Text style={styles.label}>Duration (minutes)</Text>
       <TextInput
         accessibilityLabel="Workout duration"
@@ -367,6 +467,36 @@ const handleSave = () => {
 }
 
 const styles = StyleSheet.create({
+
+timeRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 8,
+},
+
+periodButton: {
+  paddingHorizontal: 14,
+  minHeight: 48,
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: '#028A8A',
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+
+periodSelected: {
+  backgroundColor: '#028A8A',
+},
+
+periodText: {
+  color: '#028A8A',
+  fontWeight: '600',
+},
+
+periodTextSelected: {
+  color: '#FFFFFF',
+},
+
   formCheckLink: { fontFamily: 'Inter_600SemiBold', fontSize: 13, color: '#006868', marginBottom: 4 },
   container: {
     backgroundColor: '#FFFFFF',
