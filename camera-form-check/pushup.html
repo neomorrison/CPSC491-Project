@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live form check: push-ups</title>
+<style>
+  /* Inter is the typeface the app uses. The file is in lib/fonts so the page needs no font service. */
+  @font-face { font-family: "Inter"; src: url("./lib/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+  /* the app's own colors (app/src/components/AccountUI.tsx) */
+  :root {
+    --page: #F4F7F7;
+    --card: #FFFFFF;
+    --ink: #494949;
+    --muted: #727272;
+    --teal: #006868;
+    --teal-soft: #E3EFEF;
+    --teal-wash: #F1F7F7;
+    --line: #D4E7E7;
+    --danger: #B42318;
+    --good: #1B7A4B;
+    --bad: #A32929;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 28px 40px; background: var(--page); color: var(--ink); font: 400 14px/1.5 "Inter", -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .lede { margin: 6px 0 22px; color: var(--muted); max-width: 62ch; }
+
+  /* the three pickers */
+  .pickers { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; margin-bottom: 18px; }
+  fieldset.seg { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset.seg legend { padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .seg .opts { display: inline-flex; padding: 4px; gap: 2px; background: var(--teal-soft); border-radius: 22px; }
+  .seg label { position: relative; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 8px 16px; border-radius: 18px; font-size: 13px; font-weight: 600; color: var(--teal); white-space: nowrap; }
+  .seg input:checked + span { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 72, 72, .14); }
+  .seg input:focus-visible + span { outline: 2px solid var(--teal); outline-offset: 2px; }
+  fieldset.seg:disabled { opacity: .5; }
+  fieldset.seg:disabled label, fieldset.seg:disabled input { cursor: default; }
+
+  .cols { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .main { flex: 3 1 560px; min-width: 0; }
+  .side { flex: 1 1 300px; max-width: 400px; background: var(--card); border-radius: 20px; padding: 18px; }
+
+  .stage { position: relative; background: var(--teal-soft); border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .stage canvas, .stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .stage.on { background: #0E2F2F; }
+  .stage:fullscreen { border-radius: 0; aspect-ratio: auto; }
+  .stage:fullscreen canvas { width: 100vw; height: 100vh; }
+  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; background: var(--teal-soft); }
+  .empty p { margin: 0; max-width: 40ch; color: var(--ink); }
+  .empty[hidden] { display: none; }
+  #badge { position: absolute; right: 14px; bottom: 14px; display: none; align-items: center; gap: 7px; background: var(--danger); color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 6px 12px; border-radius: 16px; }
+  #badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+  /* buttons, the same shape as the app's */
+  button { font: 600 13px/1 "Inter", -apple-system, system-ui, sans-serif; min-height: 44px; padding: 12px 18px; border-radius: 22px; border: 1px solid transparent; background: var(--teal); color: #fff; cursor: pointer; }
+  button.quiet { background: var(--card); color: var(--ink); border-color: var(--line); }
+  button.rec { background: var(--danger); display: inline-flex; align-items: center; gap: 8px; }
+  button.rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, .chip input:focus-visible + span, .toggle input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  .actions .push { margin-left: auto; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; padding: 0 4px; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--teal); margin: 0; }
+
+  #status { margin: 12px 2px 0; color: var(--muted); font-size: 13px; min-height: 20px; }
+  #status.bad { color: var(--bad); }
+
+  /* demo mistakes */
+  .faults { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .faults[hidden] { display: none; }
+  .faults p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; cursor: pointer; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span { display: block; padding: 8px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); font-size: 13px; font-weight: 500; }
+  .chip input:checked + span { background: #FBE9E7; border-color: #E9B8B2; color: var(--bad); font-weight: 600; }
+
+  /* Callouts above the Show toggle. Each is a box with an arrow that points down at one option:
+     the red one at "Demo figure", the teal one back at "Camera".
+     The box takes its width from the toggle under it, so its text wraps and is never cut off. */
+  .pickwrap { display: inline-flex; flex-direction: column; max-width: 100%; }
+  .callout { position: relative; width: 0; min-width: 100%; margin: 0 0 11px; padding: 9px 12px; border-radius: 12px; background: var(--danger); color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+  .callout[hidden] { display: none; }
+  .callout b { font-weight: 700; }
+  .callout::after { content: ""; position: absolute; top: 100%; left: 75%; margin-left: -9px; border: 9px solid transparent; border-bottom-width: 0; border-top-color: var(--danger); }
+  .callout.back { background: var(--teal); }
+  .callout.back::after { left: 25%; border-top-color: var(--teal); }
+
+  /* the cue list beside the video */
+  .how { list-style: none; margin: 12px 0 0; padding: 0; }
+  .how li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--teal-soft); }
+  .how li:first-child { border-top: 0; }
+  .how .pic { width: 64px; height: 64px; flex: none; border-radius: 14px; background: var(--teal-wash); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 9.5px; line-height: 1.25; color: var(--muted); text-align: center; word-break: break-all; padding: 4px; }
+  .how .pic[hidden] { display: none; }
+  .how .pic.has { padding: 0; background: var(--card); }
+  .how .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .how .words { flex: 1; min-width: 0; }
+  .how .txt { display: block; font-size: 14px; font-weight: 600; color: var(--bad); }
+  .how .det { display: block; font-size: 12px; color: var(--muted); }
+  .how .mark { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--bad); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .how .mark::before { content: "✕"; font-size: 11px; }
+  .how li.ok .txt { color: var(--good); }
+  .how li.ok .mark { background: var(--good); }
+  .how li.ok .mark::before { content: "✓"; font-size: 13px; }
+  .how li.note .txt { color: var(--ink); }
+  .how li.note .mark { background: var(--teal-soft); color: var(--teal); }
+  .how li.note .mark::before { content: "i"; font-size: 13px; }
+  .how li.note .pic { visibility: hidden; height: 0; }
+
+  /* review */
+  #review { display: none; }
+  .count { margin: 12px 0 4px; padding: 12px; border-radius: 14px; background: var(--teal-wash); text-align: center; }
+  .count b { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .count span { font-size: 12px; color: var(--muted); }
+  .results { list-style: none; margin: 6px 0 0; padding: 0; }
+  .results li { padding: 9px 0; border-top: 1px solid var(--teal-soft); display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 13px; }
+  .results li:first-child { border-top: 0; }
+  .results .res { flex: none; font-weight: 600; text-align: right; max-width: 50%; }
+  .results .good { color: var(--good); }
+  .results .bad { color: var(--bad); }
+  .results .note { color: var(--muted); font-weight: 500; }
+  .fine { color: var(--muted); font-size: 12px; margin: 14px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Live form check</h1>
+  <p class="lede">Each cue is red until the camera sees you do it, and green while you hold it. Everything runs in this browser. Nothing is uploaded or saved. <span id="version"></span></p>
+
+  <div class="pickers">
+    <fieldset class="seg" id="variantSet"><legend>Push-up</legend><div class="opts" id="variantOpts"></div></fieldset>
+    <fieldset class="seg" id="viewSet"><legend>Camera view</legend><div class="opts">
+      <label><input type="radio" name="view" value="side" checked><span>Side</span></label>
+      <label><input type="radio" name="view" value="front"><span>Front</span></label>
+    </div></fieldset>
+    <fieldset class="seg" id="sourceSet"><legend>Show</legend>
+    <div class="pickwrap">
+      <p class="callout" id="demoHint">Before your reps, open <b>Demo figure</b> to review the start position and the full range of motion.</p>
+      <p class="callout back" id="cameraHint" hidden>Ready? Click <b>Camera</b> to start your reps.</p>
+      <div class="opts">
+        <label><input type="radio" name="source" value="camera" checked><span>Camera</span></label>
+        <label><input type="radio" name="source" value="demo"><span>Demo figure</span></label>
+      </div>
+    </div></fieldset>
+  </div>
+
+  <div class="cols" id="liveCols">
+    <div class="main">
+      <div class="stage" id="stage">
+        <canvas id="canvas" width="1280" height="720"></canvas>
+        <div class="empty" id="empty">
+          <p id="emptyText">Put the camera where it can see your whole body, then start.</p>
+          <button id="startCam">Start camera</button>
+        </div>
+        <div id="badge"><span id="clock">0:00</span></div>
+      </div>
+
+      <div class="actions">
+        <button id="record" class="rec" disabled>Record</button>
+        <button id="end" class="quiet" disabled>End and review</button>
+        <button id="full" class="quiet push">Full screen</button>
+        <label class="toggle"><input type="checkbox" id="numbers"> Show numbers</label>
+      </div>
+      <p id="status" role="status"></p>
+
+      <div class="faults" id="faults" hidden>
+        <p>Make the demo figure get something wrong, to see that cue turn red.</p>
+        <div class="chips" id="chips"></div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <h2 id="howTitle">How to do a push-up</h2>
+      <ul class="how" id="how"></ul>
+    </aside>
+  </div>
+
+  <div class="cols" id="review">
+    <div class="main">
+      <div class="stage on">
+        <video id="playback" controls loop playsinline controlslist="nodownload" disablepictureinpicture oncontextmenu="return false"></video>
+      </div>
+    </div>
+    <aside class="side">
+      <h2 id="reviewTitle">Review</h2>
+      <div class="count"><b id="reviewReps">0</b><span id="reviewRepsWord">reps</span></div>
+      <ul class="results" id="results"></ul>
+      <p class="fine">This recording is only held in this page. It is not saved to your device, and it is deleted when you go back to live or close the page.</p>
+      <button id="back">Back to live</button>
+    </aside>
+  </div>
+</div>
+
+<video id="cam" playsinline muted style="display:none"></video>
+
+<script type="module">
+import { FilesetResolver, PoseLandmarker } from "./lib/vision_bundle.mjs";
+// The ?v= makes the browser fetch these again when the version changes, instead of using an old saved copy.
+import { FormSession, guessView, measure, PLANS, summaryLines, VERSION } from "./pushup.js?v=7";
+import { fakeAt, FAULTS } from "./pushup.fake.js?v=7";
+
+const PAGE_VERSION = 7;
+
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const FONT = '"Inter", -apple-system, system-ui, sans-serif';
+const GREEN = "#3ddc84";
+const RED = "#ff5a52";
+const NOTE = "#b9cccc";
+const PLAIN = "#e8eef5";
+const PANEL = "rgba(8, 36, 36, .66)";
+const MAX_RECORD_SECONDS = 300; // a recording lives in memory, so it is capped
+
+// which body points each line joins, and which cues color it
+const LINES = [
+  [11, 13, "arm"], [13, 15, "arm"], [12, 14, "arm"], [14, 16, "arm"],
+  [15, 17, "hands"], [15, 19, "hands"], [15, 21, "hands"], [17, 19, "hands"],
+  [16, 18, "hands"], [16, 20, "hands"], [16, 22, "hands"], [18, 20, "hands"],
+  [11, 12, "torso"], [11, 23, "torso"], [12, 24, "torso"], [23, 24, "torso"],
+  [23, 25, "legs"], [25, 27, "legs"], [24, 26, "legs"], [26, 28, "legs"],
+  [27, 29, "legs"], [27, 31, "legs"], [28, 30, "legs"], [28, 32, "legs"],
+  [7, 11, "neck"], [8, 12, "neck"],
+];
+
+const $ = (id) => document.getElementById(id);
+const cam = $("cam");
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+const picked = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
+
+let landmarker = null;
+let camReady = false;
+let mode = "live"; // "live" or "review"
+let variant = "normal";
+let view = "side";
+let source = "camera"; // "camera" or "demo" (a stick figure, no camera)
+let faults = []; // the mistakes switched on for the demo figure
+let session = null;
+let lastVideoTime = -1;
+let lastLandmarks = null;
+let lastMeasures = null;
+let wrongView = 0; // frames in a row where the picture looks like the other view
+let recorder = null;
+let chunks = [];
+let recordStarted = 0;
+let playbackUrl = null;
+let howKey = "";
+
+// the push-up picker comes from the list of plans
+Object.entries(PLANS).forEach(([id, plan], i) => {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = "variant";
+  input.value = id;
+  input.checked = i === 0;
+  const span = document.createElement("span");
+  span.textContent = plan.short;
+  label.append(input, span);
+  $("variantOpts").appendChild(label);
+});
+
+// pushup.html?demo=side or ?demo=front opens straight on the demo figure
+const asked = new URLSearchParams(location.search).get("demo");
+if (asked === "side" || asked === "front") {
+  document.querySelector('input[name="source"][value="demo"]').checked = true;
+  document.querySelector('input[name="view"][value="' + asked + '"]').checked = true;
+}
+
+function status(text, bad = false) {
+  $("status").textContent = text;
+  $("status").className = bad ? "bad" : "";
+}
+
+const live = () => source === "demo" || camReady;
+
+// The red callout points at "Demo figure" until the demo has been opened or the camera is running.
+// While the demo is on, the teal one points back at "Camera".
+function showHints() {
+  // One callout is always up: red points at the demo while the camera is picked, teal points back.
+  $("demoHint").hidden = source === "demo";
+  $("cameraHint").hidden = source !== "demo";
+}
+
+// Reads the pickers, starts a new count, and rebuilds the cue list and the demo switches.
+function setup() {
+  // which version is running, so an old saved copy is easy to spot
+  $("version").textContent = VERSION === PAGE_VERSION ? "Version " + VERSION + "." : "Page is version " + PAGE_VERSION + " but the script is version " + VERSION + ". Reload the page.";
+  variant = picked("variant");
+  view = picked("view");
+  source = picked("source");
+  session = new FormSession(variant, view);
+  showHints();
+  // the list is named after the push-up that is picked
+  $("howTitle").textContent = variant === "normal" ? "How to do a push-up" : "How to do a " + PLANS[variant].short.toLowerCase() + " push-up";
+  wrongView = 0;
+  lastLandmarks = null;
+  lastMeasures = null;
+
+  // the cue list
+  const list = $("how");
+  list.textContent = "";
+  for (const cue of session.cues()) {
+    const li = document.createElement("li");
+    if (cue.ok === null) li.className = "note";
+
+    // the picture for this cue: cues/<id>.png. Until that file exists, there is no box.
+    const pic = document.createElement("div");
+    pic.className = "pic";
+    pic.hidden = true; // stays hidden until a picture for this cue exists in cues/
+    if (cue.ok !== null) {
+      const img = new Image();
+      img.alt = "";
+      img.onload = () => {
+        pic.hidden = false;
+        pic.classList.add("has");
+        pic.appendChild(img);
+      };
+      img.src = "cues/" + cue.id + ".png";
+    }
+
+    const words = document.createElement("div");
+    words.className = "words";
+    const txt = document.createElement("span");
+    txt.className = "txt";
+    txt.textContent = cue.text;
+    words.appendChild(txt);
+    if (cue.detail) {
+      const det = document.createElement("span");
+      det.className = "det";
+      det.textContent = cue.detail;
+      words.appendChild(det);
+    }
+    const mark = document.createElement("span");
+    mark.className = "mark";
+    li.append(pic, words, mark);
+    list.appendChild(li);
+  }
+  howKey = "";
+
+  // the demo switches for this view
+  faults = [];
+  const chips = $("chips");
+  chips.textContent = "";
+  for (const fault of FAULTS[view]) {
+    const label = document.createElement("label");
+    label.className = "chip";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.onchange = () => {
+      faults = input.checked ? [...faults, fault.id] : faults.filter((f) => f !== fault.id);
+    };
+    const span = document.createElement("span");
+    span.textContent = fault.label;
+    label.append(input, span);
+    chips.appendChild(label);
+  }
+  $("faults").hidden = source !== "demo";
+
+  $("empty").hidden = live();
+  $("stage").classList.toggle("on", live());
+  $("record").disabled = !live();
+  if (source === "demo") status("Demo figure. No camera is used.");
+  else if (camReady) status("Get into position so the camera sees you.");
+  else status("");
+}
+
+async function startCamera() {
+  $("startCam").disabled = true;
+  try {
+    status("Asking for the camera…");
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    cam.srcObject = stream;
+    await cam.play();
+    canvas.width = cam.videoWidth;
+    canvas.height = cam.videoHeight;
+  } catch (err) {
+    status("The camera didn't open: " + err.message + ". Allow camera access for this page, then reload.", true);
+    $("startCam").disabled = false;
+    return;
+  }
+  try {
+    status("Loading the pose model. This takes a few seconds the first time…");
+    const vision = await FilesetResolver.forVisionTasks("./lib/wasm");
+    landmarker = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: MODEL, delegate: "GPU" },
+      runningMode: "VIDEO",
+      numPoses: 1,
+    });
+  } catch (err) {
+    status("The camera works, but the pose model didn't load: " + (err.message || err) + ". Check the internet connection, then reload.", true);
+    $("emptyText").textContent = "The pose model didn't load. You can still use the demo figure.";
+    return;
+  }
+  camReady = true;
+  showHints();
+  if (source === "camera") {
+    $("empty").hidden = true;
+    $("stage").classList.add("on");
+    $("record").disabled = false;
+    status("Get into position so the camera sees you.");
+  }
+}
+
+function loop(now) {
+  if (mode === "live" && live()) {
+    let fresh = false;
+    if (source === "demo") {
+      lastLandmarks = fakeAt(view, variant, now / 1000, faults);
+      fresh = true;
+    } else if (cam.currentTime !== lastVideoTime) {
+      lastVideoTime = cam.currentTime;
+      try {
+        const result = landmarker.detectForVideo(cam, now);
+        lastLandmarks = (result.landmarks && result.landmarks[0]) || null;
+      } catch (err) {
+        lastLandmarks = null;
+      }
+      fresh = true;
+    }
+
+    if (fresh) {
+      lastMeasures = lastLandmarks ? measure(view, lastLandmarks, canvas.width, canvas.height) : null;
+      session.update(lastMeasures);
+      checkView();
+      updateHow();
+    }
+    draw();
+
+    if (recorder) {
+      const seconds = Math.floor((performance.now() - recordStarted) / 1000);
+      $("clock").textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+      if (seconds >= MAX_RECORD_SECONDS) endRecording();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// warns when the picture looks like the other camera view than the one picked
+function checkView() {
+  const guess = lastLandmarks ? guessView(lastLandmarks, canvas.width, canvas.height) : null;
+  if (guess && guess !== view) wrongView += 1;
+  else wrongView = 0;
+  if (wrongView === 45) {
+    status("This looks like a " + guess + " view, but Camera view is set to " + view + ". Switch it if the cues look wrong.", true);
+  }
+}
+
+// the list beside the video shows the same red and green as the video
+function updateHow() {
+  const cues = session.cues();
+  const key = cues.map((c) => (c.ok ? "1" : "0")).join("");
+  if (key === howKey) return;
+  howKey = key;
+  const items = $("how").children;
+  cues.forEach((c, i) => items[i].classList.toggle("ok", c.ok === true));
+}
+
+function box(x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+
+function draw() {
+  const w = canvas.width;
+  const h = canvas.height;
+  const fs = Math.round(h / 26); // the cue text size. Big enough to read from the floor.
+  const pad = Math.round(fs * 0.6);
+  const text = (weight, size) => (ctx.font = weight + " " + Math.round(size) + "px " + FONT);
+
+  if (source === "demo") {
+    ctx.fillStyle = "#123B3B";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#0E2F2F";
+    ctx.fillRect(0, h * 0.84, w, h * 0.16);
+  } else {
+    ctx.fillStyle = "#0E2F2F";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(cam, 0, 0, w, h);
+  }
+
+  // the cue list
+  const cues = session.cues();
+  const title = PLANS[variant].label + ", " + view + " view";
+  const icon = fs * 0.92;
+  const rowH = (c) => fs * (c.detail ? 2.05 : 1.5);
+  ctx.textBaseline = "middle";
+  let widest = 0;
+  text(650, fs);
+  for (const c of cues) widest = Math.max(widest, ctx.measureText(c.text).width);
+  text(450, fs * 0.66);
+  for (const c of cues) if (c.detail) widest = Math.max(widest, ctx.measureText(c.detail).width);
+  widest += icon + fs * 0.5;
+  text(500, fs * 0.66);
+  widest = Math.max(widest, ctx.measureText(title).width);
+  const boxW = widest + pad * 2;
+  const boxH = pad * 1.6 + fs * 1.2 + cues.reduce((sum, c) => sum + rowH(c), 0);
+  ctx.fillStyle = PANEL;
+  box(pad, pad, boxW, boxH, fs * 0.7);
+  ctx.fillStyle = NOTE;
+  ctx.fillText(title, pad * 2, pad * 1.8 + fs * 0.35);
+
+  let y = pad * 1.8 + fs * 1.2;
+  for (const c of cues) {
+    const color = c.ok === null ? NOTE : c.ok ? GREEN : RED;
+    const cy = y + fs * 0.7;
+    const cx = pad * 2 + icon / 2;
+    // the mark: a tick, a cross, or an "i" for a note
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, icon / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#062626";
+    ctx.lineWidth = Math.max(2, fs * 0.11);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const u = icon * 0.2;
+    ctx.beginPath();
+    if (c.ok === true) {
+      ctx.moveTo(cx - u * 1.1, cy + u * 0.1);
+      ctx.lineTo(cx - u * 0.25, cy + u * 0.95);
+      ctx.lineTo(cx + u * 1.2, cy - u * 0.85);
+    } else if (c.ok === false) {
+      ctx.moveTo(cx - u, cy - u);
+      ctx.lineTo(cx + u, cy + u);
+      ctx.moveTo(cx + u, cy - u);
+      ctx.lineTo(cx - u, cy + u);
+    } else {
+      ctx.moveTo(cx, cy - u * 0.2);
+      ctx.lineTo(cx, cy + u * 1.1);
+      ctx.moveTo(cx, cy - u * 1.15);
+      ctx.lineTo(cx, cy - u * 1.1);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    text(650, fs);
+    ctx.fillText(c.text, pad * 2 + icon + fs * 0.5, cy);
+    if (c.detail) {
+      ctx.fillStyle = c.ok === null ? NOTE : "rgba(255,255,255,.82)";
+      text(450, fs * 0.66);
+      ctx.fillText(c.detail, pad * 2 + icon + fs * 0.5, cy + fs * 0.92);
+    }
+    y += rowH(c);
+  }
+
+  // the rep count
+  const n = String(session.reps.length);
+  text(750, fs * 2);
+  const nW = ctx.measureText(n).width;
+  text(500, fs * 0.66);
+  const lW = ctx.measureText("reps").width;
+  const cW = Math.max(nW, lW) + pad * 2.4;
+  ctx.fillStyle = PANEL;
+  box(w - cW - pad, pad, cW, fs * 3.5, fs * 0.7);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  text(750, fs * 2);
+  ctx.fillText(n, w - pad - cW / 2, pad + fs * 1.45);
+  ctx.fillStyle = NOTE;
+  text(500, fs * 0.66);
+  ctx.fillText(session.reps.length === 1 ? "rep" : "reps", w - pad - cW / 2, pad + fs * 2.8);
+  ctx.textAlign = "left";
+
+  // the lines on the body, drawn last so the panels never hide them
+  const lm = lastLandmarks;
+  if (lm) {
+    const parts = session.parts();
+    ctx.lineWidth = Math.max(3, h / 130);
+    ctx.lineCap = "round";
+    const seen = (p) => p && (p.visibility ?? 0) >= 0.3;
+    for (const [a, b, part] of LINES) {
+      if (!seen(lm[a]) || !seen(lm[b])) continue;
+      ctx.strokeStyle = parts[part] === undefined ? PLAIN : parts[part] ? GREEN : RED;
+      ctx.beginPath();
+      ctx.moveTo(lm[a].x * w, lm[a].y * h);
+      ctx.lineTo(lm[b].x * w, lm[b].y * h);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff";
+    for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+      if (!seen(lm[i])) continue;
+      ctx.beginPath();
+      ctx.arc(lm[i].x * w, lm[i].y * h, Math.max(4, h / 120), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // a nudge when the body isn't in the picture, or is there but not in a push-up position
+  // It shows exactly when nothing is being judged, and says why.
+  if (!lastMeasures || lastMeasures.inPosition === false) {
+    const why = lastMeasures ? lastMeasures.why : "picture";
+    const msg =
+      (why === "picture" ? (view === "front" ? "Get both arms in the picture." : "Get your whole body in the picture.")
+      : why === "sideOn" ? "Turn side on to the camera."
+      : "Get into the push-up position.") + " Nothing is counted yet.";
+    text(650, fs);
+    const mw = ctx.measureText(msg).width;
+    ctx.fillStyle = PANEL;
+    box((w - mw) / 2 - pad * 1.4, h - fs * 2.9, mw + pad * 2.8, fs * 2, fs);
+    ctx.fillStyle = "#ffd98a";
+    ctx.fillText(msg, (w - mw) / 2, h - fs * 1.9);
+  }
+
+  // the raw numbers, for tuning the cue ranges
+  if ($("numbers").checked && lastMeasures) {
+    const lines = Object.entries(lastMeasures)
+      .filter(([k]) => k !== "view" && k !== "side")
+      .map(([k, v]) => [k, v === null ? "not seen" : String(Math.round(v * 100) / 100)]);
+    const nf = fs * 0.66;
+    const lh = nf * 1.5;
+    text(500, nf);
+    const kW = Math.max(...lines.map((l) => ctx.measureText(l[0]).width));
+    const vW = Math.max(...lines.map((l) => ctx.measureText(l[1]).width));
+    const bw = kW + vW + pad * 3;
+    const bh = lines.length * lh + pad * 1.2;
+    ctx.fillStyle = PANEL;
+    box(w - bw - pad, h - bh - pad, bw, bh, fs * 0.6);
+    lines.forEach((l, i) => {
+      const ly = h - bh - pad + pad * 0.6 + lh * (i + 0.5);
+      ctx.fillStyle = NOTE;
+      ctx.textAlign = "left";
+      ctx.fillText(l[0], w - bw - pad + pad, ly);
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "right";
+      ctx.fillText(l[1], w - pad * 2, ly);
+    });
+    ctx.textAlign = "left";
+  }
+}
+
+// ---- record, then review ----
+
+function lock(on) {
+  for (const id of ["variantSet", "viewSet", "sourceSet"]) $(id).disabled = on;
+}
+
+function startRecording() {
+  if (typeof MediaRecorder === "undefined") {
+    status("This browser can't record. Live mode still works.", true);
+    return;
+  }
+  session = new FormSession(variant, view); // the review covers exactly what was recorded
+  howKey = "";
+  const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+  chunks = [];
+  // what is recorded is the canvas: the camera picture with the lines and cues drawn on it
+  recorder = new MediaRecorder(canvas.captureStream(30), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 2_000_000 });
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
+  recorder.onstop = () => showReview(new Blob(chunks, { type: recorder.mimeType || type || "video/webm" }));
+  recorder.start(500);
+  recordStarted = performance.now();
+  $("badge").style.display = "inline-flex";
+  $("record").disabled = true;
+  $("end").disabled = false;
+  lock(true);
+  status("Recording. Do your set, then choose End and review.");
+}
+
+function endRecording() {
+  if (!recorder || recorder.state === "inactive") return;
+  recorder.stop(); // onstop opens the review
+}
+
+function showReview(blob) {
+  const summary = session.summary();
+  recorder = null;
+  chunks = [];
+  mode = "review";
+  if (document.fullscreenElement) document.exitFullscreen();
+  $("badge").style.display = "none";
+  $("end").disabled = true;
+
+  playbackUrl = URL.createObjectURL(blob);
+  const v = $("playback");
+  v.src = playbackUrl;
+  // a browser recording doesn't know its own length until it has been read to the end once
+  v.onloadedmetadata = () => {
+    if (v.duration === Infinity) {
+      v.currentTime = 1e9;
+      v.ontimeupdate = () => {
+        v.ontimeupdate = null;
+        v.currentTime = 0;
+        v.play().catch(() => {});
+      };
+    } else {
+      v.play().catch(() => {});
+    }
+  };
+
+  $("reviewTitle").textContent = PLANS[summary.variant].label + ", " + summary.view + " view";
+  $("reviewReps").textContent = summary.reps;
+  $("reviewRepsWord").textContent = summary.reps === 1 ? "rep" : "reps";
+  const list = $("results");
+  list.textContent = "";
+  for (const line of summaryLines(summary)) {
+    const li = document.createElement("li");
+    const a = document.createElement("span");
+    a.textContent = line.text;
+    const b = document.createElement("span");
+    b.textContent = line.result;
+    b.className = "res " + (line.good === null ? "note" : line.good ? "good" : "bad");
+    li.append(a, b);
+    list.appendChild(li);
+  }
+
+  $("liveCols").style.display = "none";
+  $("review").style.display = "flex";
+}
+
+function backToLive() {
+  const v = $("playback");
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+  if (playbackUrl) URL.revokeObjectURL(playbackUrl); // this is what deletes the recording
+  playbackUrl = null;
+  $("review").style.display = "none";
+  $("liveCols").style.display = "flex";
+  lock(false);
+  setup();
+  mode = "live";
+}
+
+for (const input of document.querySelectorAll('input[name="variant"], input[name="view"], input[name="source"]')) {
+  input.onchange = setup;
+}
+$("startCam").onclick = startCamera;
+$("record").onclick = startRecording;
+$("end").onclick = endRecording;
+$("back").onclick = backToLive;
+$("full").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else $("stage").requestFullscreen().catch(() => status("Full screen isn't available in this browser.", true));
+};
+
+setup();
+document.fonts.load('650 28px "Inter"').catch(() => {}); // so the first frame is already drawn in Inter
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
