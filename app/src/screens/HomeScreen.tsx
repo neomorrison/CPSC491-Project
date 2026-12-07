@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useId } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import GradientDumbbellIcon from '../../assets/Gradient Dumbbell Icon.svg';
 import Svg, {
     Circle, Defs, LinearGradient as SvgGradient, Path, Stop, Text as SvgText, TSpan, 
 } from 'react-native-svg'; 
@@ -256,6 +257,8 @@ export default function HomeScreen({
         </View>
       </LinearGradient>
 
+
+
  <View style={styles.body}>
         {/* Shortcut cards. */}
         <View style={styles.shortcuts}>
@@ -383,24 +386,32 @@ export default function HomeScreen({
 
           <View style={styles.ring}>
             <WorkoutRing />
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { alignItems: 'center', justifyContent: 'center' },
+              ]}
+            >
+              <GradientDumbbellIcon width={46} height={46} />
+            </View>
           </View>
 
-          <Text style={styles.loggedLabel}>
-            {workoutsLoggedToday} workouts logged today
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              plan ? 'Open today’s workout' : 'Choose a workout'
-            }
-            onPress={onOpenWorkout}
-            hitSlop={9}
-            style={styles.openWorkout}
-          >
-            <Arrow color="#006868" />
-          </Pressable>
-        </View>
+          <View style={styles.workoutFooter}>
+            <Text style={styles.loggedLabel}>
+              {workoutsLoggedToday} workouts logged today
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={plan ? 'Open today’s workout' : 'Choose a workout'}
+              onPress={onOpenWorkout}
+              hitSlop={9}
+              style={styles.openWorkout}
+            >
+              <Arrow color="#006868" />
+            </Pressable>
+          </View>
+      </View> 
         {/* Weekly goal, milestone, sreak and total XP: For home screen */}
         {summary}
       </View>
@@ -627,6 +638,35 @@ const styles = StyleSheet.create({
     color: '#EF6006',
   },
 
+  workoutFooter: {
+    position: 'absolute',
+    left: 14,
+    right: 14, 
+    bottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  loggedLabel: {
+    flexShrink: 1, 
+    fontFamily: 'Inter_700Bold',
+    fontSize: 10,
+    color: '#727272',
+  },
+
+  openWorkout: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: '#B7EFDE',
+    borderWidth: 1,
+    borderColor: '#06C38B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+
   minutesChip: {
     width: 43,
     height: 27,
@@ -646,28 +686,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 24,
     top: 36,
-  },
 
-  loggedLabel: {
-    position: 'absolute',
-    left: 14,
-    bottom: 14,
-    fontFamily: 'Inter_700Bold',
-    fontSize: 10,
-    color: '#727272',
-  },
-
-  openWorkout: {
-    position: 'absolute',
-    right: 121,
-    bottom: 20,
-    width: 27,
-    height: 27,
-    borderRadius: 14,
-    backgroundColor: '#B7EFDE',
-    borderWidth: 1,
-    borderColor: '#06C38B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  }, 
 });

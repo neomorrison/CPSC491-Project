@@ -13,6 +13,9 @@ import FormCheckScreen from './src/screens/FormCheckScreen';
 import AuthGate from './src/components/AuthGate';
 import OAuthConsentScreen from './src/screens/OAuthConsentScreen';
 import { pendingConsentId } from './src/lib/oauthConsent';
+import HomeCustomizeButton from './src/components/HomeCustomizeButton';
+import { WIDGET_IDS } from './src/lib/homeWidgets';
+import type { WidgetId } from './src/lib/homeWidgets';
 import { supabase } from './src/lib/supabase';
 import {
   fetchProfile,
@@ -112,6 +115,8 @@ function MainApp() {
   | 'Achievements'
   | 'FormCheck'
 >('Home');
+const [visibleHomeWidgets, setVisibleHomeWidgets] =
+  useState<WidgetId[]>([...WIDGET_IDS]);
 
 const [medalsReturn, setMedalsReturn] = useState<
   'Home' | 'Profile' | 'Challenges'
@@ -604,6 +609,7 @@ if (profileError) {
     }
     actions={
       <ScreenActions
+        leadingAction={<HomeCustomizeButton onChange={setVisibleHomeWidgets} />}
         onNavigate={destination => setScreen(destination)}
         onChallenges={() => setScreen('Challenges')}
       />
@@ -613,6 +619,7 @@ if (profileError) {
 
     summary={
        <HomeSummary
+          visibleWidgets={visibleHomeWidgets}
           weeklyWorkouts={weeklyWorkouts.length}
           weeklyTarget={target}
           totalXp={xp}

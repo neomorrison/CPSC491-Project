@@ -44,3 +44,20 @@ export function getAvatar(id: string) {
 export function getFrame(id: string) {
   return FRAMES.find(item => item.id === id) ?? FRAMES[0];
 }
+
+// Starter choices are available at Level 1.
+export const AVATAR_LEVELS: Record<string, number> = {
+  initials: 1,
+  pink: 1,
+  mint: 1,
+  orange: 1,
+  lime: 15,
+  aqua: 20,
+};
+
+export const FRAME_LEVELS: Record<string, number> = {
+  minimal: 1,
+  flare: 5,
+  orbit: 10,
+  aurora: 15,
+};

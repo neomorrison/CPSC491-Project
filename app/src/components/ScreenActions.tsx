@@ -12,6 +12,8 @@ import Svg, {
     Stop,
 } from 'react-native-svg'; 
 
+import type { ReactNode } from 'react';
+
 type Destination = 
 | 'Home'
 | 'Workouts'
@@ -24,7 +26,8 @@ type MainTab = Exclude<Destination, 'Challenges'>;
 type Props = {
     onNavigate: (screen: MainTab) => void;
     onChallenges: () => void;
-}; 
+    leadingAction?: ReactNode;
+};
 
 const menuItems: Destination[] = [
     'Home', 
@@ -35,11 +38,13 @@ const menuItems: Destination[] = [
 ]; 
 
 // Creates a circle with a vertical gradient outline. 
-function GradientRing({ showDots = false }: { showDots?: boolean }) {
-    const gradientId = `ring${useId().replace(/:/g, '')}`;
-
+function GradientRing({
+    showDots = false,
+    fill = '#B5EDDD',
+}: { showDots?: boolean; fill?: string }) {
+const gradientId = `ring${useId().replace(/:/g, '')}`;
     return (
-        <Svg width={41} height={41} viewBox="0 0 41 41">
+        <Svg width={32} height={32} viewBox="0 0 41 41">
             <Defs>
                 <LinearGradient
                 id={gradientId}
@@ -52,15 +57,16 @@ function GradientRing({ showDots = false }: { showDots?: boolean }) {
                 <Stop offset="100%" stopColor="#006868"/>
             </LinearGradient>
             </Defs>
+             
+           <Circle
+             cx={20.5}
+             cy={20.5}
+             r={19}
+             fill={fill}
+             stroke={`url(#${gradientId})`}
+             strokeWidth={3}
+         />
 
-            <Circle
-               cx={20.5}
-               cy={20.5}
-               r={19}
-               fill="none"
-               stroke={`url(#${gradientId})`}
-               strokeWidth={3}
-            />
 
             {showDots && (
                 <>
@@ -76,6 +82,7 @@ function GradientRing({ showDots = false }: { showDots?: boolean }) {
 export default function ScreenActions({
     onNavigate, 
     onChallenges,
+    leadingAction,
 }: Props) {
     const [menuOpen, setMenuOpen] = useState(false);
 
@@ -93,6 +100,7 @@ export default function ScreenActions({
     return (
         <View style={styles.container}>
             <View style={styles.actions}>
+                {leadingAction}
         
             <Pressable
             accessibilityRole="button"
@@ -104,7 +112,7 @@ export default function ScreenActions({
                 pressed && styles.pressed,
             ]}
             >
-                <GradientRing showDots />
+            <GradientRing showDots />
             </Pressable>
         </View>
 
