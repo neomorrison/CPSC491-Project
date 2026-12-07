@@ -829,6 +829,17 @@ if (profileError) {
             })()}
           </Text>
 
+          {workout.startedAt && (
+  <Text style={styles.caption}>
+    Start Time: {(() => {
+      const [hours, minutes] = workout.startedAt.split(':');
+      const hour = Number(hours);
+      const period = hour >= 12 ? 'PM' : 'AM';
+
+      return `${hour % 12 || 12}:${minutes} ${period}`;
+    })()}
+  </Text>
+)}
           {workout.workoutType && (
             <Text style={styles.body}>
               Type: {workout.workoutType}
