@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { StatusBar } from 'expo-status-bar'; 
 import BottomNav from './src/components/BottomNav'; 
 import HomeScreen from './src/screens/HomeScreen';
@@ -14,8 +15,8 @@ import AuthGate from './src/components/AuthGate';
 import OAuthConsentScreen from './src/screens/OAuthConsentScreen';
 import { pendingConsentId } from './src/lib/oauthConsent';
 import HomeCustomizeButton from './src/components/HomeCustomizeButton';
-import { WIDGET_IDS } from './src/lib/homeWidgets';
-import type { WidgetId } from './src/lib/homeWidgets';
+import { DEFAULT_HOME_LAYOUT } from './src/lib/homeWidgets';
+import type { HomeLayout } from './src/lib/homeWidgets';
 import { supabase } from './src/lib/supabase';
 import {
   fetchProfile,
@@ -115,8 +116,16 @@ function MainApp() {
   | 'Achievements'
   | 'FormCheck'
 >('Home');
-const [visibleHomeWidgets, setVisibleHomeWidgets] =
-  useState<WidgetId[]>([...WIDGET_IDS]);
+
+const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+// Reset scroll position whenever the active screen changes.
+useEffect(() => {
+  scrollRef.current?.scrollTo({ y: 0, animated: false });
+}, [screen]);
+
+// Keep the new Home layout state for ordering, visibility, and card sizes.
+const [homeLayout, setHomeLayout] = useState<HomeLayout>(DEFAULT_HOME_LAYOUT);
 
 const [medalsReturn, setMedalsReturn] = useState<
   'Home' | 'Profile' | 'Challenges'
@@ -175,11 +184,37 @@ async function saveProfile(changes: ProfileChanges) {
   }));
   await refreshData();
 }
-    const [workouts, setWorkouts] = useState<Workout[]>([]);
-    const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
-    const [weeklyLoading, setWeeklyLoading] = useState(true);
-    const [weeklyError, setWeeklyError] = useState<string | null>(null);
-    const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+
+const [workouts, setWorkouts] = useState<Workout[]>([]);
+const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
+const [weeklyLoading, setWeeklyLoading] = useState(true);
+const [weeklyError, setWeeklyError] = useState<string | null>(null);
+const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+
+const [workoutSearch, setWorkoutSearch] = useState('');
+const [monthOverrides, setMonthOverrides] =
+  useState<Record<string, boolean>>({});
+
+const groupedWorkouts = Object.entries(
+  [...workouts]
+    .filter(workout =>
+      workout.name.toLowerCase().includes(
+        workoutSearch.trim().toLowerCase()
+      )
+    )
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .reduce<Record<string, Workout[]>>((groups, workout) => {
+      const monthKey = workout.date.slice(0, 7);
+
+      if (!groups[monthKey]) {
+        groups[monthKey] = [];
+      }
+
+      groups[monthKey].push(workout);
+      return groups;
+    }, {})
+);
+
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
@@ -210,16 +245,24 @@ async function saveProfile(changes: ProfileChanges) {
         const weeklyRequest = refreshWeeklyCounts();
 
         try {
-          const [nextProgress, nextWorkouts, nextPlan] =
-            await Promise.all([
-              fetchProgress(),
-              fetchWorkouts(),
-              fetchTodaysPlan(),
-            ]);
+                    // Let workout history and progress load if the plan request fails.
+          const [nextProgress, nextWorkouts, planResult] = await Promise.all([
+            fetchProgress(),
+            fetchWorkouts(),
+            fetchTodaysPlan().then(
+              plan => ({ ok: true as const, plan }),
+              error => ({ ok: false as const, error }),
+            ),
+          ]);
 
           setProgress(nextProgress);
           setWorkouts(nextWorkouts);
-          setTodaysPlan(nextPlan);
+
+          if (planResult.ok) {
+            setTodaysPlan(planResult.plan);
+          } else {
+            console.warn('Could not load today’s workout plan', planResult.error);
+          }
         } catch (error) {
           notify(
             'Could not load your progress',
@@ -263,6 +306,7 @@ async function saveWorkout(details: {
   outdoor: boolean;
   intensity: 'Light' | 'Moderate' | 'Hard';
   date: string;
+  startedAt: string | null;
   exercises: {
     id: number;
     name: string;
@@ -343,6 +387,7 @@ try {
   const workoutData = {
     title: finalWorkoutName,
     minutes,
+    startedAt: details.startedAt,
     date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
     workoutType: details.workoutType,
     outdoor: details.outdoor,
@@ -586,7 +631,8 @@ if (profileError) {
    )}
    </View>
 
-   <ScrollView
+    <ScrollView
+      ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={[
        styles.content,
@@ -609,17 +655,17 @@ if (profileError) {
     }
     actions={
       <ScreenActions
-        leadingAction={<HomeCustomizeButton onChange={setVisibleHomeWidgets} />}
+        leadingAction={<HomeCustomizeButton onChange={setHomeLayout} />}
         onNavigate={destination => setScreen(destination)}
         onChallenges={() => setScreen('Challenges')}
       />
     }
     onChallenges={() => setScreen('Challenges')}
 
-
-    summary={
+    summary={workout =>
        <HomeSummary
-          visibleWidgets={visibleHomeWidgets}
+          layout={homeLayout}
+          workout={workout}
           weeklyWorkouts={weeklyWorkouts.length}
           weeklyTarget={target}
           totalXp={xp}
@@ -666,6 +712,14 @@ if (profileError) {
            xpIntoLevel={levelXp}
            xpForNextLevel={nextLevelXp}
            onSaveProfile={saveProfile}
+          onWorkoutPlanSaved={() => {
+             // Reload today's card without touching workout history or goal state.
+             void fetchTodaysPlan()
+               .then(setTodaysPlan)
+               .catch(() => {
+                 notify('Workout plan saved', 'Home could not refresh. Reopen the app to reload it.');
+               });
+           }}
            onOpenAchievements={() => {
            setMedalsReturn('Profile');
            setScreen('Achievements');
@@ -767,6 +821,16 @@ if (profileError) {
     </Text>
 
     {button('Check my squat form', () => setScreen('FormCheck'))}
+    <TextInput
+      style={styles.workoutSearchInput}
+      placeholder="Search workouts..."
+      placeholderTextColor="#526666"
+      accessibilityLabel="Search workouts by name"
+      value={workoutSearch}
+      onChangeText={setWorkoutSearch}
+      autoCorrect={false}
+      returnKeyType="search"
+    />
 
     {workouts.length === 0 ? (
       <View style={styles.card}>
@@ -779,9 +843,65 @@ if (profileError) {
         </Text>
 
         {button('Log Your First Workout', handleNewWorkout)}
+
+        </View>
+    ) : groupedWorkouts.length === 0 ? (
+      <View style={styles.card}>
+        <Text style={styles.title}>
+          No matching workouts
+        </Text>
+
+        <Text style={styles.caption}>
+          Try searching for a different workout name.
+        </Text>
+
+        {button('Clear Search', () => setWorkoutSearch(''))}
       </View>
     ) : (
-      [...workouts].reverse().map((workout) => (
+
+groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
+  const isSearching = workoutSearch.trim().length > 0;
+
+  const isExpanded =
+    isSearching || (monthOverrides[monthKey] ?? (index === 0));
+
+  return (
+    <View key={monthKey} style={{ gap: 12 }}>
+      <Pressable
+        style={styles.monthHeader}
+        accessibilityRole="button"
+        accessibilityState={{
+          expanded: isExpanded,
+          disabled: isSearching,
+        }}
+        disabled={isSearching}
+        onPress={() =>
+          setMonthOverrides(previous => ({
+            ...previous,
+            [monthKey]: !isExpanded,
+          }))
+        }
+      >
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.monthHeading}>
+            {new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
+              'en-US',
+              { month: 'long', year: 'numeric' }
+            )}
+          </Text>
+
+          <Text style={styles.caption}>
+            {monthWorkouts.length}{' '}
+            {monthWorkouts.length === 1 ? 'workout' : 'workouts'}
+          </Text>
+        </View>
+
+        <Text style={styles.monthArrow}>
+          {isExpanded ? '⌃' : '⌄'}
+        </Text>
+      </Pressable>
+
+      {isExpanded && monthWorkouts.map((workout) => (
         <View key={workout.id} style={styles.card}>
         <View
           style={{
@@ -827,6 +947,17 @@ if (profileError) {
             })()}
           </Text>
 
+          {workout.startedAt && (
+  <Text style={styles.caption}>
+    Start Time: {(() => {
+      const [hours, minutes] = workout.startedAt.split(':');
+      const hour = Number(hours);
+      const period = hour >= 12 ? 'PM' : 'AM';
+
+      return `${hour % 12 || 12}:${minutes} ${period}`;
+    })()}
+  </Text>
+)}
           {workout.workoutType && (
             <Text style={styles.body}>
               Type: {workout.workoutType}
@@ -913,7 +1044,6 @@ if (profileError) {
     void handleDeleteWorkout(workout);
   }}
   style={{
-    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -930,10 +1060,13 @@ if (profileError) {
   >
     Delete Workout
   </Text>
-</Pressable>
+  </Pressable>
 </View>
-      ))
-    )}
+    ))}
+  </View>
+  );
+})
+)}
 
     {workouts.length > 0 &&
      button('+ Log Another Workout', handleNewWorkout)}
@@ -1165,5 +1298,39 @@ screenActions: {
   backgroundColor: '#F1F1F1', 
   zIndex: 20, 
   flexShrink: 0, 
-},         
+},
+
+monthHeading: {
+  fontSize: 20,
+  fontWeight: '700',
+  color: '#203535',
+},
+
+monthHeader: {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 14,
+  padding: 16,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+},
+
+monthArrow: {
+  fontSize: 24,
+  fontWeight: '600',
+  color: '#028A8A',
+},
+
+workoutSearchInput: {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#D1DEDE',
+  borderRadius: 12,
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  fontSize: 16,
+  color: '#203535',
+  minHeight: 48,
+},
 });

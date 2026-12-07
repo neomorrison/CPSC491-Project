@@ -1,35 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { loadHomeWidgets, saveHomeWidgets, WIDGET_IDS } from '../lib/homeWidgets';
-import type { WidgetId } from '../lib/homeWidgets';
+import { DEFAULT_HOME_LAYOUT, HOME_CARD_IDS, loadHomeLayout, saveHomeLayout } from '../lib/homeWidgets';
+import type { HomeCardId, HomeLayout } from '../lib/homeWidgets';
 
-const labels: Record<WidgetId, string> = {
+const labels: Record<HomeCardId, string> = {
+  workout: 'Today’s Workout',
   weekly_goal: 'Weekly Goal',
   level: 'Next Milestone',
   streak: 'Current Streak',
+  xp: 'Total XP',
 };
-
-const descriptions: Record<WidgetId, string> = {
-  weekly_goal: 'Workouts completed toward your weekly target.',
-  level: 'XP progress, current rank, and your next milestone.',
-  streak: 'Your current and best workout streaks.',
-};
-
-const presets: { label: string; widgets: readonly WidgetId[] }[] = [
-  { label: 'Default', widgets: WIDGET_IDS },
-  { label: 'Goal focus', widgets: ['weekly_goal'] },
-  { label: 'Minimal', widgets: [] },
-];
 
 export default function HomeCustomizeButton({
   onChange,
 }: {
-  onChange: (widgets: WidgetId[]) => void;
+  onChange: (layout: HomeLayout) => void;
 }) {
-  const [saved, setSaved] = useState<WidgetId[]>([...WIDGET_IDS]);
-  const [draft, setDraft] = useState<WidgetId[]>([...WIDGET_IDS]);
-  const [previousDraft, setPreviousDraft] = useState<WidgetId[] | null>(null);
+  const [saved, setSaved] = useState(DEFAULT_HOME_LAYOUT);
+  const [draft, setDraft] = useState(DEFAULT_HOME_LAYOUT);
   const [open, setOpen] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -39,10 +28,10 @@ export default function HomeCustomizeButton({
 
   useEffect(() => {
     let active = true;
-    loadHomeWidgets().then(widgets => {
+    loadHomeLayout().then(layout => {
       if (!active) return;
-      setSaved(widgets);
-      onChange(widgets);
+      setSaved(layout);
+      onChange(layout);
       setLoaded(true);
     }).catch(() => {
       if (active) setError('Could not load your layout. Reopen Customize Home to retry.');
@@ -53,18 +42,18 @@ export default function HomeCustomizeButton({
   }, [onChange]);
 
   async function openEditor() {
-    setDraft([...saved]);
-    setPreviousDraft(null);
+    setDraft(saved);
     setOpen(true);
     if (loaded || pending.current) return;
+
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      const widgets = await loadHomeWidgets();
-      setSaved(widgets);
-      setDraft(widgets);
-      onChange(widgets);
+      const layout = await loadHomeLayout();
+      setSaved(layout);
+      setDraft(layout);
+      onChange(layout);
       setLoaded(true);
     } catch {
       setError('Could not load your layout. Close and reopen to retry.');
@@ -80,11 +69,10 @@ export default function HomeCustomizeButton({
     setBusy(true);
     setError('');
     try {
-      // Restore visible cards to their original positions.
-      const widgets = WIDGET_IDS.filter(id => draft.includes(id));
-      await saveHomeWidgets(widgets);
-      setSaved(widgets);
-      onChange(widgets);
+      // Save the exact draft order when Done is tapped.
+      await saveHomeLayout(draft);
+      setSaved(draft);
+      onChange(draft);
       setOpen(false);
     } catch {
       setError('Could not save your layout. Try again.');
@@ -94,9 +82,15 @@ export default function HomeCustomizeButton({
     }
   }
 
-  function changeDraft(next: WidgetId[]) {
-    setPreviousDraft(draft);
-    setDraft(next);
+  function moveCard(index: number, offset: number) {
+    setDraft(current => {
+      const nextIndex = index + offset;
+      if (nextIndex < 0 || nextIndex >= current.cards.length) return current;
+      const cards = [...current.cards];
+      const [card] = cards.splice(index, 1);
+      cards.splice(nextIndex, 0, card);
+      return { ...current, cards };
+    });
   }
 
   function close() {
@@ -125,42 +119,85 @@ export default function HomeCustomizeButton({
           <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
           <View accessibilityViewIsModal style={styles.popup}>
             <Text accessibilityRole="header" style={styles.title}>Customize Home</Text>
-            <View style={styles.presets}>
-              {presets.map(preset => {
-                const selected = draft.length === preset.widgets.length &&
-                  preset.widgets.every(id => draft.includes(id));
+                        {/* List visible cards in their saved order, followed by hidden cards. */}
+            <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+              {[...draft.cards, ...HOME_CARD_IDS.filter(id => !draft.cards.includes(id))].map(id => {
+                const index = draft.cards.indexOf(id);
+                const shown = index !== -1;
+                const disabled = busy || !loaded;
+
                 return (
-                  <Pressable key={preset.label} accessibilityRole="button"
-                    accessibilityState={{ selected }} disabled={busy || !loaded}
-                    onPress={() => changeDraft([...preset.widgets])}
-                    style={[styles.chip, selected && styles.selectedChip]}>
-                    <Text style={styles.chipLabel}>{preset.label}</Text>
-                  </Pressable>
+                  <View key={id} style={styles.row}>
+                    <Text style={[styles.label, styles.rowCopy]}>{labels[id]}</Text>
+                    {shown && (
+                      <>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${labels[id]} up`}
+                          disabled={disabled || index === 0}
+                          style={[styles.chip, index === 0 && { opacity: 0.4 }]}
+                          onPress={() => moveCard(index, -1)}
+                        >
+                          <Text style={styles.chipLabel}>↑</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${labels[id]} down`}
+                          disabled={disabled || index === draft.cards.length - 1}
+                          style={[styles.chip, index === draft.cards.length - 1 && { opacity: 0.4 }]}
+                          onPress={() => moveCard(index, 1)}
+                        >
+                          <Text style={styles.chipLabel}>↓</Text>
+                        </Pressable>
+                      </>
+                    )}
+                    <Switch
+                      accessibilityLabel={`Show ${labels[id]}`}
+                      disabled={disabled}
+                      value={shown}
+                      trackColor={{ true: '#006868', false: '#B8BDBD' }}
+                      onValueChange={show => setDraft(current => ({
+                        ...current,
+                        cards: show ? [...current.cards, id] : current.cards.filter(card => card !== id),
+                      }))}
+                    />
+                  </View>
                 );
               })}
-            </View>
-            {WIDGET_IDS.map(id => (
-              <View key={id} style={styles.row}>
-                <View style={styles.rowCopy}>
-                  <Text style={styles.label}>{labels[id]}</Text>
-                  <Text style={styles.description}>{descriptions[id]}</Text>
-                </View>
-                <Switch accessibilityLabel={`Show ${labels[id]}`} disabled={busy || !loaded}
-                  value={draft.includes(id)} trackColor={{ true: '#006868', false: '#B8BDBD' }}
-                  onValueChange={show => changeDraft(
-                    show ? [...draft.filter(widget => widget !== id), id] : draft.filter(widget => widget !== id)
-                  )} />
+
+              <View style={styles.row}>
+                <Text style={styles.label}>Compact workout card</Text>
+                <Switch
+                  accessibilityLabel="Compact workout card"
+                  disabled={busy || !loaded}
+                  value={draft.workoutSize === 'compact'}
+                  onValueChange={compact => setDraft(current => ({
+                    ...current, workoutSize: compact ? 'compact' : 'original',
+                  }))}
+                />
               </View>
-            ))}
-            <View style={styles.row}>
-              <Text style={styles.description}>{draft.length} of {WIDGET_IDS.length} optional cards shown</Text>
-              {previousDraft && (
-                <Pressable accessibilityRole="button" disabled={busy} style={styles.button}
-                  onPress={() => { setDraft(previousDraft); setPreviousDraft(null); }}>
-                  <Text style={styles.secondary}>Undo</Text>
-                </Pressable>
-              )}
-            </View>
+
+              <View style={styles.row}>
+                <Text style={styles.label}>Weekly Goal ring</Text>
+                <Switch
+                  accessibilityLabel="Weekly Goal ring"
+                  disabled={busy || !loaded}
+                  value={draft.goalStyle === 'ring'}
+                  onValueChange={ring => setDraft(current => ({
+                    ...current, goalStyle: ring ? 'ring' : 'bar',
+                  }))}
+                />
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || !loaded}
+                style={styles.button}
+                onPress={() => setDraft(DEFAULT_HOME_LAYOUT)}
+              >
+                <Text style={styles.secondary}>Restore default</Text>
+              </Pressable>
+            </ScrollView>
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             <View style={styles.footer}>
               <Pressable accessibilityRole="button" disabled={busy} onPress={close} style={styles.button}>

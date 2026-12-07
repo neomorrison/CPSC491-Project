@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useId } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import GradientDumbbellIcon from '../../assets/Gradient Dumbbell Icon.svg';
+import WhiteDumbbellIcon from '../../assets/White Dumbbell Icon.svg';
 import Svg, {
     Circle, Defs, LinearGradient as SvgGradient, Path, Stop, Text as SvgText, TSpan, 
 } from 'react-native-svg'; 
@@ -15,7 +15,7 @@ type WorkoutPlan = {
     totalDays: number; 
     moves?: number; 
     sets?: number; 
-    minutes: number; 
+    minutes?: number; 
 }; 
 
 type Props = {
@@ -24,7 +24,8 @@ type Props = {
     // shared circles here so they appear over the gradient. 
     actions?: ReactNode; 
 
-    summary?: ReactNode; 
+    // Let the layout choose the workout size based on the space it has.
+    summary: (renderWorkout: (compact: boolean) => ReactNode) => ReactNode;
 
     challengesCompleted: number; 
     medalsEarned: number; 
@@ -66,63 +67,36 @@ function Arrow({ color = '#FFFFFF' }: { color?: string }) {
     ); 
 }
 
-function WorkoutRing() {
-    const id = `workoutRing${useId().replace(/:/g, '')}`; 
+function WorkoutRing({ size = 100 }: { size?: number }) {
+  const id = `workoutRing${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const outerId = `${id}-outer`;
 
-    // The pink/orange gradient ring 
-    const arcFraction = (360 - 4.81) / 360; 
-    const innerLength = 2 * Math.PI * 38; 
-    const outerLength = 2 * Math.PI * 48; 
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <SvgGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0%" stopColor="#EF6006" />
+          <Stop offset="35%" stopColor="#EF6006" />
+          <Stop offset="100%" stopColor="#FF72BE" />
+        </SvgGradient>
+        <SvgGradient id={outerId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0%" stopColor="#FFB48A" />
+          <Stop offset="100%" stopColor="#FFC3E0" />
+        </SvgGradient>
+      </Defs>
 
-    return (
-        <Svg 
-        width={100}
-        height={100}
-        viewBox="0 0 100 100"
-    > 
-        <Defs>
-            <SvgGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor="#EF6006"/> 
-                <Stop offset="50%" stopColor="#F37375" />
-                <Stop offset="100%" stopColor="#FF72BE" /> 
-                </SvgGradient>
-            </Defs>
-
-            {/* Outer ring: */}
-            <Circle 
-            cx={50}
-            cy={50}
-            r={48}
-            fill="none"
-            stroke={`url(#${id})`}
-            strokeWidth={4}
-            opacity={0.2}
-            strokeDasharray={[
-                outerLength * arcFraction, 
-                outerLength * (1 - arcFraction), 
-            ]}
-            strokeLinecap="round"
-            transform="rotate(-90 50 50)"
-            />
-
-            {/* Inner ring */}
-            <Circle
-            cx={50}
-            cy={50}
-            r={38}
-            fill="none"
-            stroke={`url(#${id})`}
-            strokeWidth={7}
-            strokeDasharray={[
-                innerLength * arcFraction, 
-                innerLength * (1 - arcFraction), 
-            ]}
-            strokeLinecap="round"
-            transform="rotate(-90 50 50)"
-            />
-        </Svg>
-    ); 
-
+      {/* Leave a white gap between the thicker outer ring and the filled center. */}
+      <Circle
+        cx={50}
+        cy={50}
+        r={47}
+        fill="none"
+        stroke={`url(#${outerId})`}
+        strokeWidth={6}
+      />
+      <Circle cx={50} cy={50} r={39.5} fill={`url(#${id})`} />
+    </Svg>
+  );
 }
 
 function GradientDayLabel({
@@ -132,28 +106,36 @@ function GradientDayLabel({
     day?: number; 
     totalDays?: number; 
 }) {
-    const id = `dayLabel${useId().replace(/:/g, '')}`;
+    const gradientId = `dayLabel${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const gradientFill = `url(#${gradientId})`;
 
     return (
         <Svg width={165} height={36} viewBox="0 0 165 36">
             <Defs>
-                <SvgGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <Stop offset="0%" stopColor="#EF6006" />
-                    <Stop offset="0%" stopColor="#FF72BE" />
-                </SvgGradient>
-            </Defs>
+                {/* Share one horizontal gradient across both parts of the label. */}
+        <SvgGradient
+          id={gradientId}
+          gradientUnits="userSpaceOnUse"
+          x1={0}
+          y1={0}
+          x2={78}
+          y2={0}
+        >
+          <Stop offset="0%" stopColor="#EF6006" />
+          <Stop offset="100%" stopColor="#FF72BE" />
+        </SvgGradient>
+      </Defs>
 
-            <SvgText
-            x={0}
-            y={27}
-            fontFamily="Inter_500Medium"
-            fontSize={24}
-            >
-                <TSpan>{`Day ${day ?? '-'}`}</TSpan>
-                <TSpan fontSize={18}>{`/${totalDays ?? '-'}`}</TSpan>
-            </SvgText>
-        </Svg>
-    ); 
+      <SvgText x={0} y={27}>
+        <TSpan fontFamily="Inter_700Bold" fontSize={24} fill={gradientFill}>
+          {`Day ${day ?? '-'}/`}
+        </TSpan>
+        <TSpan fontFamily="Inter_500Medium" fontSize={18} fill={gradientFill}>
+          {`${totalDays ?? '-'}`}
+        </TSpan>
+      </SvgText>
+    </Svg>
+  );
 }
 
 export default function HomeScreen({
@@ -344,10 +326,14 @@ export default function HomeScreen({
           </Pressable>
         </View>
 
-        <Text style={styles.sectionTitle}>Today’s Workout</Text>
-
-        {/* Today's workout plan, or an empty state. */}
-        <View style={styles.workoutCard}>
+      {/* Give the layout the existing workout card so it can move or hide it. */}
+          {summary(compactWorkout => (
+          <View>
+            <Text style={[styles.sectionTitle, compactWorkout && styles.compactSectionTitle]}>
+              Today’s Workout
+            </Text>
+            <View style={[styles.workoutCard, compactWorkout && styles.compactWorkoutCard]}>
+              <View style={[styles.workoutBody, compactWorkout && styles.compactWorkoutBody]}>
           {plan && (
             <GradientDayLabel
               day={plan?.day}
@@ -355,9 +341,9 @@ export default function HomeScreen({
             />
           )}
 
-          <View style={styles.workoutDetails}>
+          <View style={[styles.workoutDetails, compactWorkout && styles.compactWorkoutDetails]}>
             <Text
-              style={styles.workoutName}
+              style={[styles.workoutName, compactWorkout && styles.compactWorkoutName]}
               numberOfLines={2}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
@@ -375,17 +361,19 @@ export default function HomeScreen({
                 </View>
                 )}
 
-                <View style={styles.minutesChip}>
-                  <Text style={styles.minutesText}>
-                    {plan.minutes} min
-                  </Text>
-                </View>
+              {/* Show a duration only when one was supplied by the weekly plan. */}
+                {plan.minutes !== undefined && (
+                  <View style={styles.minutesChip}>
+                    <Text style={styles.minutesText}>{plan.minutes} min</Text>
+                  </View>
+                )}
               </View>
+
             )}
           </View>
 
-          <View style={styles.ring}>
-            <WorkoutRing />
+          <View style={[styles.ring, compactWorkout && styles.compactRing]}>
+            <WorkoutRing size={compactWorkout ? 48 : 100} />
             <View
               pointerEvents="none"
               style={[
@@ -393,14 +381,31 @@ export default function HomeScreen({
                 { alignItems: 'center', justifyContent: 'center' },
               ]}
             >
-              <GradientDumbbellIcon width={46} height={46} />
+            {/* Center the white SVG over the filled gradient. */}
+              <WhiteDumbbellIcon width={compactWorkout ? 22 : 46} height={compactWorkout ? 22 : 46} />
             </View>
           </View>
 
-          <View style={styles.workoutFooter}>
+                    </View>
+
+          {/* Update the message after the first workout is logged today. */}
+          <Text style={styles.workoutMessage}>
+            {workoutsLoggedToday > 0
+              ? 'Keep going — you’re on fire!'
+              : 'Set your first workout of the day!'}
+          </Text>
+
+          <LinearGradient
+            colors={['#006868', '#06C38B']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.workoutFooter}
+          >
             <Text style={styles.loggedLabel}>
-              {workoutsLoggedToday} workouts logged today
+              {workoutsLoggedToday}{' '}
+              {workoutsLoggedToday === 1 ? 'workout' : 'workouts'} logged today
             </Text>
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={plan ? 'Open today’s workout' : 'Choose a workout'}
@@ -410,10 +415,11 @@ export default function HomeScreen({
             >
               <Arrow color="#006868" />
             </Pressable>
+          </LinearGradient>
+
           </View>
-      </View> 
-        {/* Weekly goal, milestone, sreak and total XP: For home screen */}
-        {summary}
+        </View>
+        ))}
       </View>
     </View>
   );
@@ -588,6 +594,18 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
+    // Compact sizing applies only when selected in Customize Home.
+  compactSectionTitle: {
+    fontFamily: 'Inter_500Medium',
+    marginLeft: 0,
+    textAlign: 'center',
+  },
+  compactWorkoutCard: { borderWidth: 1, borderColor: '#EF6006' },
+  compactWorkoutBody: { minHeight: 98, padding: 9 },
+  compactWorkoutDetails: { marginTop: 6, paddingRight: 0 },
+  compactWorkoutName: { fontSize: 17, lineHeight: 21 },
+  compactRing: { position: 'relative', top: 0, right: 0, alignSelf: 'flex-end' },
+
   sectionTitle: {
     fontFamily: 'Inter_400Regular',
     fontSize: 14,
@@ -597,11 +615,17 @@ const styles = StyleSheet.create({
   },
 
   workoutCard: {
-    height: 183,
     borderRadius: 15,
     backgroundColor: '#FFFFFF',
-    padding: 14,
+    overflow: 'hidden', 
   },
+
+  // Anchor the existing dumbell ring inside the white part of the card. 
+  workoutBody: {
+    position: 'relative', 
+    minHeight: 148, 
+    padding: 14,
+  }, 
 
   workoutDetails: {
     marginTop: 18,
@@ -638,12 +662,23 @@ const styles = StyleSheet.create({
     color: '#EF6006',
   },
 
+ // Keep the message above the footer so longer text can wrap.
+  workoutMessage: {
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    fontFamily: 'Inter_700Bold',
+    fontSize: 10,
+    color: '#727272',
+  },
+
+// Keep the gradient footer in the card's layout, below the message 
   workoutFooter: {
-    position: 'absolute',
-    left: 14,
-    right: 14, 
-    bottom: 14,
+    alignSelf: 'stretch',
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
@@ -652,16 +687,14 @@ const styles = StyleSheet.create({
     flexShrink: 1, 
     fontFamily: 'Inter_700Bold',
     fontSize: 10,
-    color: '#727272',
+    color: '#F1F1F1',
   },
 
   openWorkout: {
     width: 27,
     height: 27,
     borderRadius: 14,
-    backgroundColor: '#B7EFDE',
-    borderWidth: 1,
-    borderColor: '#06C38B',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
