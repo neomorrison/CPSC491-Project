@@ -338,6 +338,7 @@ export default function HomeSummary({
         </Svg>
       </View>
       <Text style={styles.totalAmount}>{totalXp.toLocaleString()}</Text>
+            <Text style={styles.totalLabel}>Total XP</Text>
     {/* Show next-level progress only on the wide XP card. */}
       {!classic && (
         <Text style={[styles.totalLabel, { marginTop: 8, color: '#422734' }]}>
