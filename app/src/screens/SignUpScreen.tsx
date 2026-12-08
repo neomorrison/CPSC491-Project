@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabase';
 type AuthFormProps = {
   mode: 'signup' | 'login';
   onSwitch: () => void;
+  onForgotPassword?: () => void;
 };
 
 function getErrorMessage(error: unknown): string {
@@ -38,7 +39,7 @@ function getErrorMessage(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
-export function AuthForm({ mode, onSwitch }: AuthFormProps) {
+export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
   const isSignUp = mode === 'signup';
 
   const [fontsLoaded, fontError] = useFonts({
@@ -246,17 +247,15 @@ export function AuthForm({ mode, onSwitch }: AuthFormProps) {
                 />
               </View>
 
-              {!isSignUp && (
+              {!isSignUp && onForgotPassword && (
                 <Pressable
-                  disabled
                   accessibilityRole="button"
-                  accessibilityLabel="Forgot password, coming soon"
-                  accessibilityState={{ disabled: true }}
+                  onPress={onForgotPassword}
                   style={styles.forgotButton}
                 >
-                  <Text style={styles.forgotText}>Forgot password?</Text>
-                </Pressable>
-              )}
+                <Text style={styles.forgotText}>Forgot password?</Text>
+              </Pressable>
+            )}
 
               {!!error && (
                 <Text
@@ -463,7 +462,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     fontSize: 12,
     color: '#006868',
-    opacity: 0.5,
   },
   submitButton: {
     height: 58,

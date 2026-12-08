@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   AppState,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -122,10 +121,14 @@ export default function AuthGate({
 
   if (screen === 'recover') {
   return (
-    <PasswordScreen
-      initialMode="recover"
-      onBack={() => setScreen('login')}
-    />
+    <View style={styles.recoveryPage}>
+      <View style={styles.recoveryFrame}>
+        <PasswordScreen
+          initialMode="recover"
+          onBack={() => setScreen('login')}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -149,23 +152,17 @@ export default function AuthGate({
         </Text>
       )}
 
-      {screen === 'welcome' ? (
+           {screen === 'welcome' ? (
         <WelcomeScreen onLogin={() => setScreen('login')} />
       ) : (
-        <>
-  <LoginScreen onSignUp={() => setScreen('welcome')} />
-  <Pressable
-    accessibilityRole="button"
-    onPress={() => setScreen('recover')}
-    style={{ padding: 14, alignItems: 'center' }}
-  >
-    <Text style={{ color: '#006868', fontWeight: '600' }}>Forgot password?</Text>
-  </Pressable>
-</>
+        <LoginScreen
+          onSignUp={() => setScreen('welcome')}
+          onForgotPassword={() => setScreen('recover')}
+        />
       )}
-    </View>
-  );
-}
+        </View>
+      );
+    }
 
 const styles = StyleSheet.create({
   app: {
@@ -185,4 +182,16 @@ const styles = StyleSheet.create({
     color: '#B42318',
     backgroundColor: '#FFF1F0',
   },
+  // Match the login frame on desktop and fill the available width on mobile.
+recoveryPage: {
+  flex: 1,
+  alignItems: 'center',
+  backgroundColor: '#D4E7E7',
+},
+recoveryFrame: {
+  flex: 1,
+  width: '100%',
+  maxWidth: 402,
+  backgroundColor: '#FFFFFF',
+},
 });
