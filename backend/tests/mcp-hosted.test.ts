@@ -71,6 +71,7 @@ describe("hosted MCP server", () => {
     expect(answer.status).toBe(200);
     expect(answer.result.serverInfo.name).toBe("fitness-monitor");
     expect(answer.result.instructions).toMatch(/never medical advice/);
+    expect(answer.result.instructions).toMatch(/read the pain and injury rules in the create_workout_plan tool before you answer/);
   });
 
   it("offers the same seven tools as the local server", async () => {
@@ -97,6 +98,96 @@ describe("hosted MCP server", () => {
     const create = tools.find((t) => t.name === "create_workout_plan")!;
     expect(create.inputSchema.required).toEqual(["weekStart", "items"]);
     expect(create.inputSchema.properties.items.items.properties.workoutType.enum).toContain("hiking");
+  });
+
+  it("tells the assistant what to do about pain or an injury", async () => {
+    const tools: { name: string; description: string }[] = (await ask(fakeData().data, "tools/list")).result.tools;
+    const create = tools.find((t) => t.name === "create_workout_plan")!.description;
+
+    // what it is, and what it never does
+    expect(create).toMatch(/never medical advice/);
+    expect(create).toMatch(/Never tell them what the injury is or what it could be/);
+    expect(create).toMatch(/under 18, give no training guidance/);
+
+    // the fields it asks for before it decides anything
+    for (const field of [
+      /Where: the body part and side/,
+      /a muscle, a joint, near a joint, a bone, or not sure/,
+      /at a specific moment \(doing what\), or it built up/,
+      /Pain from 0 to 10, at rest and during the movement that hurts/,
+      /sore or tight, tender to touch, aching, sharp, burning/,
+      /a pop or snap, the joint giving way, locking or catching/,
+      /Swelling: none, a little, or clear/,
+      /Numbness, tingling or weakness/,
+      /What they want: keep their training days, train around it, or rest/,
+    ]) {
+      expect(create).toMatch(field);
+    }
+
+    // the list the user is shown: any one of these means no training and a professional first
+    expect(create).toMatch(/Do not train on it at all, and see a\s+professional before anything else, if any of these is present, even a little/);
+    for (const sign of [
+      "- chest pain or pressure, trouble breathing, or feeling faint (call emergency services now)",
+      "- after a hit to the head or neck: being knocked out, vomiting, confusion, or a headache that won't go away (emergency room now)",
+      "- with back pain: numbness around your genitals or buttocks, trouble peeing, or losing control of your bladder or bowels (emergency room now)",
+      "- pain of 7 or more out of 10, or strong pain at rest",
+      "- a pop or snap when it happened",
+      "- clear swelling, bruising or a change in shape",
+      "- numbness, tingling or sudden weakness",
+      "- you can't put weight on it, grip with it or move it",
+      "- a joint that gives way, locks or catches",
+      "- the area is hot and red, or you have a fever",
+      "- you think it could be a tear or a break",
+      "- it started with a fall or an accident",
+      "- it is getting worse instead of better",
+      "- you aren't sure about any of the above",
+    ]) {
+      expect(create).toContain(sign);
+    }
+    expect(create).toMatch(/add the urgent signs from an\s+official health service page for that body part and name the page/);
+    expect(create).toMatch(/no list like this can cover every danger of a specific injury/);
+    expect(create).toMatch(/never enough on its own to decide that it is safe to train/);
+
+    // rules 1 to 3 give no training numbers
+    expect(create).toMatch(/1\. Any sign on the stop list, except the last one\. Give no training guidance for it and do not\s+create or update a plan/);
+    expect(create).toMatch(/urgent care[\s\S]*emergency room, or call emergency services/);
+    expect(create).toMatch(/2\. You can't tell how serious it is[\s\S]*Give no training guidance for it and do not create or update a plan/);
+    expect(create).toMatch(/3\. More than a sore muscle: pain of 4 to 6/);
+    expect(create).toMatch(/lasted 7 days or more, it hasn't started to improve after 2 days, or it keeps coming back/);
+    expect(create).toMatch(/Give no\s+weights, reps or steps for that area/);
+    expect(create).toMatch(/not to load it until a professional has looked at\s+it, and to book an appointment/);
+
+    // only a sore muscle gets a lighter version, as a list of their own exercises and not a schedule
+    expect(create).toMatch(/4\. A sore muscle: it feels like it is in a muscle, sore, tight or stiff, pain of 3 or less/);
+    expect(create).toMatch(/Not a day by day schedule, and no rest days they didn't ask for/);
+    expect(create).toMatch(/Say back what you understood/);
+    expect(create).toMatch(/you can't tell them what the injury is or what it could be/);
+    expect(create).toMatch(/resting that area is always a fine choice/);
+    expect(create).toMatch(/for example about 50% of that weight/);
+    expect(create).toMatch(/the number is only an example of lighter/);
+    expect(create).toMatch(/Other common exercises that use the sore area even a little, which they have not logged/);
+    expect(create).toMatch(/only exercises logged in an Ascend workout get\s+a lighter version here/);
+    expect(create).toMatch(/raise it a little at a time/);
+    expect(create).toMatch(/go lighter or stop if the pain goes above 3/);
+    expect(create).toMatch(/stop if it hurts/);
+    expect(create).toMatch(/tell this chat so this can be redone, or go straight to a\s+professional/);
+
+    // where it stops, and how every injury reply ends
+    expect(create).toMatch(/this is as far as you can go and that they need a professional for that/);
+    expect(create).toMatch(/Do not answer it from\s+your own knowledge or from a web search/);
+    expect(create).toMatch(/End every reply about pain or an injury, whatever rule applied/);
+    expect(create).toMatch(/general exercise guidance and not medical advice/);
+    expect(create).toMatch(/you can get this wrong, including treating a serious injury as a minor one/);
+    expect(create).toMatch(/these rules have not\s+been reviewed by a medical professional/);
+
+    // nothing left that names causes or prescribes loads for an injury
+    expect(create).not.toMatch(/Offer once to list what it could be|name a few things it could be/);
+    expect(create).not.toMatch(/25%/);
+
+    expect(create).toMatch(/Only save a weekly plan with this tool if the user asks for a schedule/);
+    expect(create).toMatch(/never under rule 1 or 2/);
+    const update = tools.find((t) => t.name === "update_workout_plan")!.description;
+    expect(update).toMatch(/pain and injury rules in create_workout_plan/);
   });
 
   it("has no tool that logs workouts, gives XP, changes streaks or deletes", async () => {

@@ -158,7 +158,11 @@ export async function fetchSuggestedPlans(): Promise<SuggestedPlan[]> {
 
 // Accept and dismiss only work on a plan that is still a suggestion from an assistant,
 // so tapping twice or acting on an old screen can't change a plan that was already decided.
-async function decidePlan(id: string, status: 'active' | 'dismissed'): Promise<void> {
+// Gives back the user and the week the plan is for, so acceptPlan can tidy up that week.
+async function decidePlan(
+  id: string,
+  status: 'active' | 'dismissed'
+): Promise<{ userId: string; weekStart: string }> {
   const userId = await signedInUserId();
 
   const { data, error } = await supabase
@@ -168,18 +172,33 @@ async function decidePlan(id: string, status: 'active' | 'dismissed'): Promise<v
     .eq('user_id', userId)
     .eq('created_by', 'assistant')
     .eq('status', 'suggested')
-    .select('id');
+    .select('id, week_start');
 
   if (error) throw error;
 
   if (!data || data.length === 0) {
     throw new Error('This plan was already accepted or dismissed.');
   }
+
+  return { userId, weekStart: data[0].week_start };
 }
 
-// Makes the suggested plan the user's plan for that week
+// Makes the suggested plan the user's plan for that week.
+// A week has one active plan, so any other active plan for the same week is archived (issue #27).
 export async function acceptPlan(id: string): Promise<void> {
-  await decidePlan(id, 'active');
+  const { userId, weekStart } = await decidePlan(id, 'active');
+
+  const { error } = await supabase
+    .from('workout_plans')
+    .update({ status: 'archived', updated_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('week_start', weekStart)
+    .eq('status', 'active')
+    .neq('id', id);
+
+  // The plan is already accepted at this point, and Home shows the newest active plan, so the
+  // user still sees the right one. Failing here would only make the screen say accept didn't work.
+  if (error) console.warn('could not archive the older plan for this week: ' + error.message);
 }
 
 // Turns the suggestion down. The assistant can suggest a new one.
