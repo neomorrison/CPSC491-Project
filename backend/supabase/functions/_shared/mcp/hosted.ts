@@ -14,7 +14,9 @@ export interface McpSdk {
 const INSTRUCTIONS =
   "Fitness Monitor: read the signed-in user's workouts, goals, progress and plans, and suggest weekly " +
   "workout plans. Plans are saved as suggestions the user accepts or dismisses in the app. " +
-  "General exercise guidance only, never medical advice. If a tool says a permission is off, tell the " +
+  "General exercise guidance only, never medical advice. If the user mentions pain or an injury, read " +
+  "the pain and injury rules in the create_workout_plan tool before you answer: they say when to give " +
+  "no training guidance at all and send the user to a professional. If a tool says a permission is off, tell the " +
   "user which switch to turn on in the app (Profile > AI connections).";
 
 // A new server for each request: edge functions keep nothing between requests.

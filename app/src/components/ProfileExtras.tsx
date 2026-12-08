@@ -20,6 +20,7 @@ type Medal = {
 type Destination = 
 | 'Achievements'
 | 'Goals'
+| 'Workout Plan'
 | 'Appearance'
 | 'AI connections'
 | 'Settings'; 
@@ -63,6 +64,14 @@ export default function ProfileExtras({
             stroke: '#09FB8B', 
         }, 
 
+             // Use the same row layout as Goals, with a lavender calendar badge.
+     {
+         title: 'Workout Plan' as const,
+         subtitle: 'Weekly workout schedule',
+         fill: '#CEFF32',
+         stroke: '#A3FBA4',
+     },
+
         // Appearance tab 
         {
             title: 'Appearance' as const, 
@@ -93,9 +102,10 @@ export default function ProfileExtras({
 
     // Shared icon names for the four Profile links.
    const profileIcons: Record<
-       'Goals' | 'Appearance' | 'AI connections' | 'Settings',
+        Exclude<Destination, 'Achievements'>,
        IconName
   > = {
+    'Workout Plan': 'workoutPlan',
      Goals: 'goals',
      Appearance: 'appearance',
      'AI connections': 'ai',

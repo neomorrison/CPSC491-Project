@@ -98,6 +98,20 @@ export default function OAuthConsentScreen({ authorizationId }: { authorizationI
             </View>
 
             <View style={ui.card}>
+              <Text style={ui.name}>Before you allow it</Text>
+              <Text style={ui.body}>
+                {request.clientName} is run by another company, not by Ascend. Ascend sends it the data you allow
+                below, and what you tell it stays with that company under its own terms and privacy policy.
+              </Text>
+              <Text style={ui.body}>
+                It gives general exercise guidance, not medical advice. It can't examine you, and what it says about
+                pain or injuries has not been reviewed by a medical professional. It can be wrong, including about
+                how serious an injury is. If you are hurt or unsure, see a professional before you train.
+              </Text>
+              <Text style={ui.body}>Only connect an assistant if you are 18 or older.</Text>
+            </View>
+
+            <View style={ui.card}>
               <Text style={ui.name}>What it can do</Text>
 
               <View style={ui.row}>

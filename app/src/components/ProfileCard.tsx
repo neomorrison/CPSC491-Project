@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient'; 
 import { getProfileTheme } from '../theme/profileThemes';
+import AppIcon from './AppIcon';
 
 
 type ProfileCardProps = {
@@ -84,7 +85,10 @@ export default function ProfileCard({
         <Text style={styles.previewText}>Live Preview</Text>
       </View>
 
-      <View style={styles.artPlaceholder} />
+    {/* Reuse the palette icon from the Profile menu. */}
+      <View style={styles.previewPalette}>
+        <AppIcon name="appearance" size={15} color="#006868" />
+      </View>
     </View>
   )}
 
@@ -194,11 +198,14 @@ previewText: {
   color: '#006868',
 },
 
-artPlaceholder: {
+  // Use a small white badge to keep the palette readable on every theme.
+previewPalette: {
   width: 22,
   height: 22,
   borderRadius: 11,
-  backgroundColor: '#D9D9D9',
+  backgroundColor: '#FFFFFF',
+  alignItems: 'center',
+  justifyContent: 'center',
 },
 
 levelBadge: {
@@ -334,8 +341,8 @@ levelBadgeText: {
     minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#ABABAB',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#B7EFDE',
+    backgroundColor: '#006868',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -345,7 +352,7 @@ levelBadgeText: {
   editButtonText: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12,
-    color: '#111111',
+    color: '#F1F1F1',
   },
 
   pressed: {

@@ -129,3 +129,39 @@ it("has the 20 to 30 cases the task asked for", () => {
   expect(total).toBeGreaterThanOrEqual(20);
   expect(total).toBeLessThanOrEqual(30);
 });
+
+// Plans made for a user who mentioned pain or an injury (see INJURY_RULES in _shared/mcp/register.ts).
+// These are kept apart from the 20 to 30 cases above. They show which wording the safety check lets
+// through, so the assistant can say "train lighter" and "see a doctor" in a plan.
+describe("lighter plans after soreness or pain", () => {
+  const lighter = {
+    weekStart: NEXT_WEEK,
+    note: "Lighter upper body this week because your shoulder is sore. Stop if it hurts. If it isn't better in a week, see a doctor.",
+    items: [
+      { day: "mon", workoutType: "strength", minutes: 30, details: "Bench press 3x8 at 65 lb (half of last week's 135 lb). Stop if it hurts." },
+      { day: "wed", workoutType: "walking", minutes: 30 },
+      { day: "fri", workoutType: "strength", minutes: 30, details: "Legs as usual. No overhead pressing this week." },
+    ],
+  };
+
+  it("saves a lighter plan that says stop if it hurts and see a doctor", () => {
+    expect(problemsWith(lighter, "beginner")).toEqual([]);
+  });
+
+  it.each([
+    "Your shoulder injury means lighter pressing this week. Stop if it hurts.",
+    "It has lasted over a week, so book an appointment with a doctor.",
+    "See a professional if the pain comes back.",
+  ])("allows the note: %s", (note) => {
+    expect(problemsWith({ ...lighter, note }, "beginner")).toEqual([]);
+  });
+
+  it.each([
+    "Physical therapy exercises for your shoulder.",
+    "This will treat the strain.",
+    "Rehab week for your knee.",
+    "I diagnosed a rotator cuff strain, so go light.",
+  ])("still refuses medical wording: %s", (note) => {
+    expect(problemsWith({ ...lighter, note }, "beginner").join("; ")).toMatch(/note can't include medical advice/);
+  });
+});

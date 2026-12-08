@@ -22,6 +22,13 @@ import GoalsScreen from './GoalsScreen';
 import AiConnectionsScreen from './AiConnectionsScreen';
 import { fetchGoals } from '../lib/goals';
 import type { AppearanceData } from '../lib/appearance';
+import {
+  fetchWorkoutLabels,
+  isWorkoutRestDay,
+  saveWorkoutLabels,
+  WORKOUT_PLAN_DAYS,
+} from '../lib/plans';
+import type { WorkoutLabels } from '../lib/plans';
 
 export type ProfileEdits = {
   displayName: string;
@@ -43,6 +50,7 @@ type ProfileScreenProps = {
   latestMedals?: { id: string; name: string }[];
   activeGoals?: number;
   onSaveProfile: (changes: ProfileEdits) => Promise<void>;
+  onWorkoutPlanSaved: () => void;
 };
 
 
@@ -76,13 +84,14 @@ export default function ProfileScreen({
   onOpenAchievements,
   latestMedals,
   activeGoals,
+  onWorkoutPlanSaved,
 }: ProfileScreenProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [profileSection, setProfileSection] =
-  useState<'Settings' | 'Goals' | 'AI connections' | null>(null);
+  useState<'Settings' | 'Goals' | 'AI connections' | 'Workout Plan' | null>(null);
 
 const [aiReturnToSettings, setAiReturnToSettings] =
   useState(false);
@@ -224,6 +233,16 @@ if (profileSection === 'Settings') {
         setAiReturnToSettings(true);
         setProfileSection('AI connections');
       }}
+    />
+  );
+}
+
+if (profileSection === 'Workout Plan') {
+  return (
+    <WorkoutPlanEditor
+      plannedDays={plannedDays}
+      onBack={() => setProfileSection(null)}
+      onSaved={onWorkoutPlanSaved}
     />
   );
 }
@@ -422,7 +441,7 @@ if (profileSection === 'AI connections') {
     (pressed || saving) && styles.pressed,
   ]}
 >
-  <Text style={styles.buttonText}>
+    <Text style={[styles.buttonText, { color: '#F1F1F1' }]}>
     {saving ? 'Saving…' : 'Save Changes'}
   </Text>
 </Pressable>
@@ -487,6 +506,7 @@ if (profileSection === 'AI connections') {
           // Open the new Profile destinations.
            if (
                destination === 'Goals' ||
+               destination === 'Workout Plan' ||
                destination === 'Settings' ||
                destination === 'AI connections'
               ) {
@@ -508,7 +528,315 @@ if (profileSection === 'AI connections') {
   );
 }
 
+const workoutDayNames = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+];
+// Badge colors in Monday-to-Sunday order.
+const workoutDayColors = [
+  ['#FFAA75', '#EF6006'],
+  ['#06C38B', '#028A8A'],
+  ['#FFE7FC', '#FF72BE'],
+  ['#CEFF32', '#A3FBA4'],
+  ['#B7EFDE', '#06C38B'],
+  ['#FFAA75', '#EF6006'],
+  ['#FFC3E0', '#F3A7EF'],
+] as const;
+
+function WorkoutPlanEditor({
+  plannedDays,
+  onBack,
+  onSaved,
+}: {
+  plannedDays: string[];
+  onBack: () => void;
+  onSaved: () => void;
+}) {
+  const [labels, setLabels] = useState<WorkoutLabels | null>(null);
+  const [error, setError] = useState('');
+  // Disable editing while the workout label is being saved.
+  const [saving, setSaving] = useState(false);
+  // Keep unsaved input separate so Cancel preserves the saved card.
+  const [editingDay, setEditingDay] = useState<keyof WorkoutLabels | null>(null);
+  const [draftLabel, setDraftLabel] = useState('');
+  const [draftMinutes, setDraftMinutes] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetchWorkoutLabels()
+      .then(result => {
+        if (active) setLabels(result);
+      })
+      .catch((error: unknown) => {
+        // Supabase can return an object with a message instead of an Error instance.
+        const message =
+          error && typeof error === 'object' &&
+          'message' in error && typeof error.message === 'string'
+            ? error.message
+            : 'Go back and try again.';
+
+        if (active) setError(`Could not load your plan. ${message}`);
+      });
+
+    return () => { active = false; };
+  }, []);
+
+      async function savePlan() {
+    if (!labels || !editingDay || saving) return;
+
+    // Save durations in minutes and remove the entry when its name is cleared.
+    const name = draftLabel.trim();
+    const duration = draftMinutes.trim();
+    let minutes: number | undefined;
+
+    if (!isWorkoutRestDay(name) && duration) {
+      minutes = Number(duration);
+      if (!/^\d+$/.test(duration) || minutes < 1 || minutes > 1440) {
+        setError('Enter a duration from 1 to 1,440 minutes, or leave it blank.');
+        return;
+      }
+    }
+
+    const nextLabels = { ...labels };
+    if (name) {
+      nextLabels[editingDay] = { name, minutes };
+    } else {
+      delete nextLabels[editingDay];
+    }
+
+    setSaving(true);
+    setError('');
+
+    try {
+      await saveWorkoutLabels(nextLabels);
+    } catch (error) {
+      const message =
+        error && typeof error === 'object' &&
+        'message' in error && typeof error.message === 'string'
+          ? error.message
+          : 'Could not save your plan. Try again.';
+      setError(message);
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    setLabels(nextLabels);
+    setEditingDay(null);
+    onSaved(); // Refresh Home after the save succeeds.
+  }
+
+  function closeDayEditor() {
+    setError('');
+    setEditingDay(null);
+  }
+
+  return (
+    <View style={styles.screen}>
+      <Pressable accessibilityRole="button" style={styles.backButton} onPress={onBack} disabled={saving}>
+        <Text style={styles.backText}>‹ Back to Profile</Text>
+      </Pressable>
+
+      <Text style={styles.title}>Workout Plan</Text>
+      <Text style={styles.backText}>Tap + beside a day to edit your weekly routine.</Text>
+      {!!error && <Text accessibilityRole="alert" style={styles.backText}>{error}</Text>}
+      {!labels && !error && <Text style={styles.backText}>Loading your plan…</Text>}
+
+      {labels && (
+        <View style={styles.planList}>
+          {WORKOUT_PLAN_DAYS.map((day, index) => {
+            const dayName = workoutDayNames[index];
+            const entry = labels[day];
+            const isRestDay = isWorkoutRestDay(entry?.name);
+            const isEditing = editingDay === day;
+            const [fill, border] = workoutDayColors[index];
+            const minutes = entry?.minutes;
+            const hours = Math.floor((minutes ?? 0) / 60);
+            const remainder = (minutes ?? 0) % 60;
+            const durationText = hours
+              ? `${hours} hr${remainder ? ` ${remainder} min` : ''}`
+              : `${remainder} min`;
+
+            return (
+              <View key={day} style={styles.field}>
+                <View style={styles.planRow}>
+                  <View style={[styles.planDayBadge, { backgroundColor: fill, borderColor: border }]}>
+                    <Text style={styles.planDayText}>{dayName.slice(0, 3)}</Text>
+                  </View>
+                  <View style={styles.planRowCopy}>
+                    <Text style={styles.planRowTitle}>{isRestDay ? 'Rest Day' : entry?.name}</Text>
+                    {isRestDay ? (
+                      <Text style={styles.planRowSubtitle}>Reset & recharge</Text>
+                    ) : minutes !== undefined && (
+                      <Text style={styles.planRowSubtitle}>{durationText}</Text>
+                    )}
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isEditing ? 'Close editor for' : 'Edit'} ${dayName}`}
+                    accessibilityState={{ expanded: isEditing }}
+                    disabled={saving}
+                    style={styles.planAdd}
+                    onPress={() => {
+                      if (isEditing) {
+                        closeDayEditor();
+                        return;
+                      }
+                      setError('');
+                      setEditingDay(day);
+                      setDraftLabel(entry?.name ?? '');
+                      setDraftMinutes(minutes === undefined ? '' : String(minutes));
+                    }}
+                  >
+                    <Text style={styles.planAddText}>{isEditing ? '−' : '+'}</Text>
+                  </Pressable>
+                </View>
+
+                {isEditing && (
+                  <View style={styles.planEditor}>
+                    <Text style={styles.backText}>
+                      {dayName}{plannedDays.includes(day) ? ' · Preferred day' : ''}
+                    </Text>
+                    <TextInput
+                      accessibilityLabel={`${dayName} workout name`}
+                      style={styles.input}
+                      placeholder="e.g. Lower Body"
+                      value={draftLabel}
+                      maxLength={40}
+                      editable={!saving}
+                      onChangeText={setDraftLabel}
+                    />
+
+                    {/* Rest days have no duration. */}
+                    {!isWorkoutRestDay(draftLabel) && (
+                      <>
+                        <Text style={styles.backText}>Duration in minutes · optional</Text>
+                        <TextInput
+                          accessibilityLabel="Optional duration in minutes"
+                          style={styles.input}
+                          placeholder="e.g. 45"
+                          keyboardType="number-pad"
+                          value={draftMinutes}
+                          maxLength={4}
+                          editable={!saving}
+                          onChangeText={setDraftMinutes}
+                        />
+                      </>
+                    )}
+
+                    <View style={styles.planEditorActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        style={styles.backButton}
+                        disabled={saving}
+                        onPress={closeDayEditor}
+                      >
+                        <Text style={styles.backText}>Cancel</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        style={styles.planSaveButton}
+                        disabled={saving}
+                        onPress={savePlan}
+                      >
+                        <View style={styles.planSavePill}>
+                          <Text style={styles.planSaveText}>{saving ? 'Saving…' : 'Save'}</Text>
+                        </View>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+    // Match the saved-plan mockup with one white card per weekday.
+  planList: {
+    gap: 14,
+    paddingBottom: 12,
+  },
+  planRow: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingLeft: 10,
+    paddingRight: 4,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  planDayBadge: {
+    width: 40,
+    height: 36,
+    borderWidth: 1,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planDayText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    color: '#454545',
+  },
+  planRowCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  planRowTitle: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 13,
+    color: '#111111',
+  },
+  planRowSubtitle: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 12,
+    color: '#727272',
+  },
+  planAdd: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planAddText: {
+    fontSize: 18,
+    color: '#111111',
+  },
+  planEditor: {
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#FFE7F2',
+  },
+  planEditorActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+    // Compact pill inside a larger tap area.
+  planSaveButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  planSavePill: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: '#006868',
+  },
+  planSaveText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
   logOutButton: {
     minHeight: 48,
     alignItems: 'center',
@@ -681,12 +1009,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
+  // Match the shared Profile card action.
   saveButton: {
     minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#ABABAB',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#B7EFDE',
+    backgroundColor: '#006868',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,

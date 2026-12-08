@@ -80,7 +80,7 @@ See `mcp-server/README.md` for setup and how to connect an assistant app.
 
 ## Who did what
 
-- **Gala:** UI/UX design, Figma screens, colors and components, the medals and level rewards, and the Home, Profile, sign up, challenges and appearance screens
+- **Gala:** UI/UX design, Figma screens, colors and components, the medals and level rewards, Home/ Home Customization, Navigation Bar, Profile, Sign up/ Sign in, Challenges, Medals/Achievements, Appearance, Settings, AI connection, Goals and Weekly Plan screens. 
 - **Jocelyn:** workout logging, workout history and progress screens, workout editing and deletion, exercise management, XP display and reward adjustment integration, progress visualizations, UI and navigation fixes, and functional and regression testing.
 - **Vats:** MCP server, AI weekly plans and feedback, plan safety rules and test cases, AI Connections functions
 - **Neo:** database and logins, the XP/level/streak/medal/goal engine, edge functions, connecting the screens to the database, CI and deploys
