@@ -341,7 +341,7 @@ levelBadgeText: {
     minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#006868',
+    borderColor: '#B7EFDE',
     backgroundColor: '#006868',
     alignItems: 'center',
     justifyContent: 'center',
