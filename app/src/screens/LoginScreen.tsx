@@ -1,9 +1,17 @@
 import { AuthForm } from './SignUpScreen'; 
 
-export default function LoginScreen ({
-    onSignUp,
+export default function LoginScreen({
+  onSignUp,
+  onForgotPassword,
 }: {
-    onSignUp: () => void;
+  onSignUp: () => void;
+  onForgotPassword: () => void;
 }) {
-    return <AuthForm mode="login" onSwitch={onSignUp} />; 
+  return (
+    <AuthForm
+      mode="login"
+      onSwitch={onSignUp}
+      onForgotPassword={onForgotPassword}
+    />
+  );
 }
