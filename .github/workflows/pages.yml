@@ -52,6 +52,9 @@ jobs:
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: npx expo export --platform web
 
+      # the live push-up form check page, served at /form-check/pushup.html
+      - run: cp -r ../camera-form-check dist/form-check && rm -f dist/form-check/pushup.test.mjs
+
       # a refresh on any path still opens the app
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
 

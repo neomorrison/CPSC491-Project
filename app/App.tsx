@@ -47,7 +47,7 @@ import type { TodaysPlan } from './src/lib/plans';
 import { useFonts, Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold} from '@expo-google-fonts/inter';
 
 import {
-    Alert, Platform, Pressable, ScrollView, StatusBar as NativeStatusBar, 
+    Alert, Linking, Platform, Pressable, ScrollView, StatusBar as NativeStatusBar, 
     StyleSheet, Text,TextInput, View, useWindowDimensions, } 
     from 'react-native'; 
 
@@ -553,6 +553,12 @@ function handleNewWorkout() {
   setDuration('');
   setScreen('Log');
 }
+    // The live push-up form check is a web page hosted next to the app on GitHub Pages.
+    const LIVE_FORM_CHECK_URL = 'https://neomorrison.github.io/CPSC491-Project/form-check/pushup.html';
+    const openLiveFormCheck = () => {
+      if (Platform.OS === 'web') window.open(LIVE_FORM_CHECK_URL, '_blank');
+      else void Linking.openURL(LIVE_FORM_CHECK_URL);
+    };
     const button = (label: string, action: () => void) => <Pressable accessibilityRole="button"
       onPress={action} style ={styles.primaryButton}><Text style={styles.buttonText}>{label}</Text></Pressable>;
     if (fontError) {
@@ -820,6 +826,8 @@ if (profileError) {
       Your recent workout activity
     </Text>
 
+    {button('Live form check (push-ups)', openLiveFormCheck)}
+    <Text style={[styles.caption, { textAlign: 'center' }]}>or</Text>
     {button('Check my squat form', () => setScreen('FormCheck'))}
     <TextInput
       style={styles.workoutSearchInput}
