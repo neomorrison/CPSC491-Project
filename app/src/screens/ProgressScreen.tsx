@@ -1,4 +1,5 @@
 import type { WeekCount } from '../lib/workouts';
+import StreakCalendar from '../components/StreakCalendar';
 import React, { useState } from 'react';
 import {
   View,
@@ -394,7 +395,7 @@ const activeDates = new Set(workoutDates);
     </>
   )}
   </View>
-
+  <StreakCalendar />
       </View>
     );
   }
