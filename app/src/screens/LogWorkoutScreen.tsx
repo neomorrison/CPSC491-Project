@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
+  Platform,
   View,
   Text,
   TextInput,
@@ -7,6 +9,7 @@ import {
   StyleSheet,
   Switch,
 } from 'react-native';
+  import { repeatDetails } from '../lib/workouts';
   import type {
     WorkoutType,
     SavedWorkout,
@@ -26,6 +29,18 @@ const WORKOUT_TYPES: WorkoutType[] = [
   'Sports',
   'Other',
 ];
+
+// Alert.alert shows nothing in a web browser, so use the browser's confirm there
+function askFirst(title: string, message: string, yes: string, onYes: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(title + '\n\n' + message)) onYes();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: yes, style: 'destructive', onPress: onYes },
+  ]);
+}
 
 type LogWorkoutScreenProps = {
   workoutName: string;
@@ -53,6 +68,8 @@ type LogWorkoutScreenProps = {
   // from the squat form check: the set to fill in, and a way to get there
   startExercises?: { name: string; sets: number; reps: number }[];
   onFormCheck?: () => void;
+  lastWorkout?: SavedWorkout; // the newest saved workout, for "Repeat last workout"
+  saving?: boolean;
 };
 
 export default function LogWorkoutScreen({
@@ -65,7 +82,21 @@ export default function LogWorkoutScreen({
   onBack,
   startExercises,
   onFormCheck,
+  lastWorkout,
+  saving = false,
 }: LogWorkoutScreenProps) {
+
+// true once the user has put something in, so Back knows to ask first.
+// a set from the form check counts, because leaving would lose it
+const [changed, setChanged] = useState(Boolean(startExercises));
+
+// wraps a setter so using it also marks the form as changed
+function edits<T>(setter: (value: T) => void) {
+  return (value: T) => {
+    setChanged(true);
+    setter(value);
+  };
+}
 
 const [workoutType, setWorkoutType] = useState<WorkoutType>('Strength');
 
@@ -160,6 +191,7 @@ useEffect(() => {
   onDurationChange(String(editingWorkout.minutes));
 }, [editingWorkout]);
 const addExercise = () => {
+  setChanged(true);
   setExercises(previous => [
     ...previous,
     {
@@ -172,6 +204,7 @@ const addExercise = () => {
   ]);
 };
 const removeExercise = (id: number) => {
+  setChanged(true);
   setExercises(previous =>
     previous.filter(exercise => exercise.id !== id)
   );
@@ -181,12 +214,54 @@ const updateExercise = (
   field: 'name' | 'sets' | 'reps' | 'weight',
   value: string
 ) => {
+  setChanged(true);
   setExercises(previous =>
     previous.map(exercise =>
       exercise.id === id
         ? { ...exercise, [field]: value }
         : exercise
     )
+  );
+};
+
+const fillFromLast = () => {
+  if (!lastWorkout) return;
+  const last = repeatDetails(lastWorkout);
+
+  setChanged(true);
+  setWorkoutType(last.workoutType);
+  setOutdoor(last.outdoor);
+  setIntensity(last.intensity);
+  setExercises(last.exercises);
+  onWorkoutNameChange(last.name);
+  onDurationChange(last.minutes);
+};
+
+const handleRepeat = () => {
+  if (!changed) {
+    fillFromLast();
+    return;
+  }
+  askFirst(
+    'Use your last workout?',
+    'This replaces what you filled in here.',
+    'Use it',
+    fillFromLast
+  );
+};
+
+const handleBack = () => {
+  if (!changed) {
+    onBack();
+    return;
+  }
+  askFirst(
+    editingWorkout ? 'Discard your changes?' : 'Discard this workout?',
+    editingWorkout
+      ? 'The workout stays the way it was.'
+      : 'What you filled in will be lost.',
+    'Discard',
+    onBack
   );
 };
 
@@ -214,7 +289,9 @@ if (enteredTime !== '') {
 setTimeError('');
 
   const formattedExercises = exercises
-    .filter(exercise => exercise.name.trim() !== '')
+    // skip rows left completely empty. One with numbers but no name gets an error from onSave
+    .filter(exercise =>
+      [exercise.name, exercise.sets, exercise.reps, exercise.weight].some(value => value.trim() !== ''))
     .map(exercise => ({
       id: exercise.id,
       name: exercise.name.trim(),
@@ -249,6 +326,19 @@ setTimeError('');
           <Text style={styles.formCheckLink}>Doing squats? Check your form from a video →</Text>
         </Pressable>
       )}
+      {lastWorkout && !startExercises && !editingWorkout && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Repeat last workout, ${lastWorkout.name}, ${lastWorkout.minutes} minutes`}
+          onPress={handleRepeat}
+          style={({ pressed }) => [styles.repeatButton, pressed && { opacity: 0.65 }]}
+        >
+          <Text style={styles.repeatTitle}>Repeat last workout</Text>
+          <Text numberOfLines={1} style={styles.repeatDetails}>
+            {lastWorkout.name}, {lastWorkout.minutes} min
+          </Text>
+        </Pressable>
+      )}
         <Text style={styles.label}>Workout type</Text>
         <View style={styles.typeGrid}>
           {WORKOUT_TYPES.map((type) => (
@@ -256,7 +346,7 @@ setTimeError('');
               key={type}
               accessibilityRole="button"
               accessibilityState={{ selected: workoutType === type }}
-              onPress={() => setWorkoutType(type)}
+              onPress={() => edits(setWorkoutType)(type)}
               style={[
                 styles.typeButton,
                 styles.typeGridButton,
@@ -273,7 +363,7 @@ setTimeError('');
           <Switch
             accessibilityLabel="Outdoors"
             value={outdoor || workoutType === 'Hiking'}
-            onValueChange={setOutdoor}
+            onValueChange={edits(setOutdoor)}
             disabled={workoutType === 'Hiking'}
             trackColor={{ true: '#FFAA75', false: '#C2C2C2' }}
           />
@@ -285,7 +375,7 @@ setTimeError('');
               accessibilityLabel="Workout name"
               placeholder="e.g. Dance class, Boxing"
               value={workoutName}
-              onChangeText={onWorkoutNameChange}
+              onChangeText={edits(onWorkoutNameChange)}
               style={styles.input}
             />
           </>
@@ -297,7 +387,7 @@ setTimeError('');
         accessibilityLabel="Workout date"
         placeholder="MM/DD/YYYY"
         value={workoutDate}
-        onChangeText={setWorkoutDate}
+        onChangeText={edits(setWorkoutDate)}
         style={styles.input}
       />
 
@@ -308,7 +398,7 @@ setTimeError('');
     accessibilityLabel="Workout start time"
     placeholder="HH:MM"
     value={workoutTime}
-    onChangeText={setWorkoutTime}
+    onChangeText={edits(setWorkoutTime)}
     maxLength={5}
     style={[styles.input, { flex: 1, minWidth: 0 }]}
   />
@@ -320,7 +410,7 @@ setTimeError('');
       accessibilityState={{
         selected: timePeriod === period,
       }}
-      onPress={() => setTimePeriod(period)}
+      onPress={() => edits(setTimePeriod)(period)}
       style={[
         styles.periodButton,
         timePeriod === period && styles.periodSelected,
@@ -355,7 +445,7 @@ setTimeError('');
         placeholder="e.g. 30"
         keyboardType="number-pad"
         value={duration}
-        onChangeText={onDurationChange}
+        onChangeText={edits(onDurationChange)}
         style={styles.input}
       />
   {/* WORKOUT INTENSITY */}
@@ -367,7 +457,7 @@ setTimeError('');
       key={option}
       accessibilityRole="button"
       accessibilityState={{ selected: intensity === option }}
-      onPress={() => setIntensity(option)}
+      onPress={() => edits(setIntensity)(option)}
       style={[
         styles.typeButton,
         styles.intensityButton,
@@ -394,15 +484,13 @@ setTimeError('');
   <View style={styles.exerciseHeader}>
     <Text style={styles.label}>Exercise {index + 1}</Text>
 
-    {exercises.length > 1 && (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove exercise ${index + 1}`}
-        onPress={() => removeExercise(exercise.id)}
-      >
-        <Text style={styles.removeText}>Remove</Text>
-      </Pressable>
-    )}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Remove exercise ${index + 1}`}
+      onPress={() => removeExercise(exercise.id)}
+    >
+      <Text style={styles.removeText}>Remove</Text>
+    </Pressable>
   </View>
     <TextInput
       accessibilityLabel={`Exercise ${index + 1} name`}
@@ -446,20 +534,26 @@ setTimeError('');
   accessibilityLabel="Workout notes"
   placeholder="How did your workout go?"
   value={notes}
-  onChangeText={setNotes}
+  onChangeText={edits(setNotes)}
   multiline
   numberOfLines={4}
   textAlignVertical="top"
   style={[styles.input, styles.notesInput]}
 />
 
-<Pressable style={styles.button} onPress={handleSave}>
+<Pressable
+  accessibilityRole="button"
+  accessibilityState={{ disabled: saving }}
+  disabled={saving}
+  style={[styles.button, saving && { opacity: 0.65 }]}
+  onPress={handleSave}
+>
     <Text style={styles.buttonText}>
-    {editingWorkout ? 'Save Changes' : 'Save Workout'}
+    {saving ? 'Saving…' : editingWorkout ? 'Save Changes' : 'Save Workout'}
       </Text>
       </Pressable>
   
-      <Pressable style={styles.backButton} onPress={onBack}>
+      <Pressable accessibilityRole="button" disabled={saving} style={styles.backButton} onPress={handleBack}>
         <Text style={styles.backText}>Back to Home</Text>
       </Pressable>
     </View>
@@ -498,6 +592,18 @@ periodTextSelected: {
 },
 
   formCheckLink: { fontFamily: 'Inter_600SemiBold', fontSize: 13, color: '#006868', marginBottom: 4 },
+  repeatButton: {
+    minHeight: 56,
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#028A8A',
+  },
+  repeatTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14, color: '#006868' },
+  repeatDetails: { fontFamily: 'Inter_400Regular', fontSize: 12, color: '#526666' },
   container: {
     backgroundColor: '#FFFFFF',
     padding: 16,
@@ -523,8 +629,10 @@ periodTextSelected: {
   button: {
     backgroundColor: '#028A8A',
     padding: 14,
+    minHeight: 48,
     borderRadius: 20,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   buttonText: {
     color: '#FFFFFF',
@@ -532,7 +640,9 @@ periodTextSelected: {
   },
   backButton: {
     padding: 12,
+    minHeight: 44,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   backText: {
     color: '#028A8A',

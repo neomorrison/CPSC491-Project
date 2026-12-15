@@ -11,6 +11,10 @@ import LogWorkoutScreen from './src/screens/LogWorkoutScreen';
 import ChallengesScreen from './src/screens/ChallengesScreen';
 import AchievementsScreen from './src/screens/AchievementsScreen';
 import FormCheckScreen from './src/screens/FormCheckScreen';
+import LiveFormCheckScreen from './src/screens/LiveFormCheckScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
+import WorkoutResult from './src/components/WorkoutResult';
+import type { SavedResult } from './src/components/WorkoutResult';
 import AuthGate from './src/components/AuthGate';
 import OAuthConsentScreen from './src/screens/OAuthConsentScreen';
 import { pendingConsentId } from './src/lib/oauthConsent';
@@ -20,14 +24,20 @@ import type { HomeLayout } from './src/lib/homeWidgets';
 import { supabase } from './src/lib/supabase';
 import {
   fetchProfile,
+  hasWorkouts,
   updateProfile,
 } from './src/lib/profile';
 
 import type { ProfileChanges } from './src/lib/profile';
 import {
+  loadOnboardingSkipped,
+  saveOnboardingSkipped,
+  shouldShowOnboarding,
+} from './src/lib/onboarding';
+import {
   fetchProgress,
+  fetchRewardNames,
   fetchWorkouts,
-  fetchWeeklyCounts,
   editWorkout,
   logWorkout,
   deleteWorkout,
@@ -38,7 +48,6 @@ import type
 { Progress,
   SavedWorkout,
   WorkoutType,
-  WeekCount,
 } from './src/lib/workouts';
 import { fetchTodaysPlan } from './src/lib/plans';
 import type { TodaysPlan } from './src/lib/plans';
@@ -47,7 +56,7 @@ import type { TodaysPlan } from './src/lib/plans';
 import { useFonts, Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold} from '@expo-google-fonts/inter';
 
 import {
-    Alert, Linking, Platform, Pressable, ScrollView, StatusBar as NativeStatusBar, 
+    Alert, LogBox, Platform, Pressable, SafeAreaView, ScrollView, StatusBar as NativeStatusBar, 
     StyleSheet, Text,TextInput, View, useWindowDimensions, } 
     from 'react-native'; 
 
@@ -58,6 +67,11 @@ const colors = {
     teal: '#087F80', orange: '#FFAB73', pink: '#FFADDD', mint: '#B5EDDD',
 }; 
 
+
+// Keeps the header below the iPhone clock and notch, and the bottom bar above the home line.
+// React Native would rather have us use a separate package, but its own version still works.
+LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
+const Shell = Platform.OS === 'ios' ? SafeAreaView : View;
 
 // Workouts are saved in Supabase (see src/lib/workouts.ts)
 type Workout = SavedWorkout;
@@ -115,6 +129,7 @@ function MainApp() {
   | 'Challenges'
   | 'Achievements'
   | 'FormCheck'
+  | 'LiveFormCheck'
 >('Home');
 
 const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -140,6 +155,9 @@ const [medalsReturn, setMedalsReturn] = useState<
     const [profileLoading, setProfileLoading] = useState(true);
     const [profileError, setProfileError] = useState('');
     const [profileReload, setProfileReload] = useState(0);
+    // The first time setup. Decided once when the profile loads, and after that only the
+    // setup screen closes it, so saving halfway through doesn't make it disappear.
+    const [showOnboarding, setShowOnboarding] = useState(false);
 
     useEffect(() => {
       let active = true;
@@ -148,8 +166,15 @@ const [medalsReturn, setMedalsReturn] = useState<
       setProfileError('');
 
       fetchProfile()
-        .then(savedProfile => {
+        .then(async savedProfile => {
+          // still part of loading, so Home never shows for a moment before the setup screen
+          const needsOnboarding =
+            shouldShowOnboarding(savedProfile, false) &&
+            shouldShowOnboarding(savedProfile, await onboardingSkipped()) &&
+            !(await hasWorkouts());
           if (!active) return;
+
+          setShowOnboarding(needsOnboarding);
 
           setProfile(previous => ({
             ...previous,
@@ -174,6 +199,37 @@ const [medalsReturn, setMedalsReturn] = useState<
       };
     }, [profileReload]);
 
+// the saved session has the user id, so this doesn't need the network
+async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+// if this can't be read, show the setup screen. They can always skip it again
+async function onboardingSkipped(): Promise<boolean> {
+  try {
+    const userId = await currentUserId();
+    return userId ? await loadOnboardingSkipped(userId) : false;
+  } catch {
+    return false;
+  }
+}
+
+// saveProfile already reloaded the progress, so Home opens with the setup XP
+function finishOnboarding() {
+  setShowOnboarding(false);
+  setScreen('Home');
+}
+
+function skipOnboarding() {
+  setShowOnboarding(false);
+  setScreen('Home');
+  // close first: if saving this fails, the worst case is seeing the setup again next time
+  currentUserId()
+    .then(userId => userId ? saveOnboardingSkipped(userId) : undefined)
+    .catch(error => console.warn('Could not remember the skipped setup', error));
+}
+
 async function saveProfile(changes: ProfileChanges) {
   const savedProfile = await updateProfile(changes);
 
@@ -186,9 +242,6 @@ async function saveProfile(changes: ProfileChanges) {
 }
 
 const [workouts, setWorkouts] = useState<Workout[]>([]);
-const [weeklyCounts, setWeeklyCounts] = useState<WeekCount[]>([]);
-const [weeklyLoading, setWeeklyLoading] = useState(true);
-const [weeklyError, setWeeklyError] = useState<string | null>(null);
 const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
 
 const [workoutSearch, setWorkoutSearch] = useState('');
@@ -218,6 +271,8 @@ const groupedWorkouts = Object.entries(
     const [progress, setProgress] = useState<Progress | null>(null);
     const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | undefined>(undefined);
     const [saving, setSaving] = useState(false);
+    // what the "Workout saved" pop up shows. null = closed
+    const [savedResult, setSavedResult] = useState<SavedResult | null>(null);
     // filled in when the user logs a set from the squat form check
     const [startExercises, setStartExercises] = useState<{ name: string; sets: number; reps: number }[]>();
     const [goodFormReps, setGoodFormReps] = useState<number>();
@@ -225,25 +280,7 @@ const groupedWorkouts = Object.entries(
     const [duration, setDuration] = useState('');
 
   // XP, level, streak and workout history all come from the backend
-      async function refreshWeeklyCounts() {
-        setWeeklyLoading(true);
-        setWeeklyError(null);
-
-        try {
-          const counts = await fetchWeeklyCounts(8);
-          setWeeklyCounts(counts);
-        } catch (error) {
-          setWeeklyError(
-            'Unable to load workout activity. Please try again.'
-          );
-        } finally {
-          setWeeklyLoading(false);
-        }
-      }
-
       async function refreshData() {
-        const weeklyRequest = refreshWeeklyCounts();
-
         try {
                     // Let workout history and progress load if the plan request fails.
           const [nextProgress, nextWorkouts, planResult] = await Promise.all([
@@ -270,8 +307,6 @@ const groupedWorkouts = Object.entries(
               ? error.message
               : 'Try again in a moment.'
           );
-        } finally {
-          await weeklyRequest;
         }
       }
 
@@ -293,6 +328,12 @@ const groupedWorkouts = Object.entries(
     });
     const weeklyKeys = new Set(week.map(dateKey));
     const weeklyWorkouts = workouts.filter(w => weeklyKeys.has(w.date));
+    // Counted the way the backend counts the weekly goal: at least 10 minutes, and only from
+    // the day the goal was made
+    const goalStart = progress?.weeklyGoalStart ?? '';
+    const weeklyGoalWorkouts = weeklyWorkouts.filter(
+      w => w.minutes >= 10 && w.date >= goalStart
+    ).length;
     const target = progress?.weeklyTarget ?? 0;
     const streak = progress?.streak ?? 0;
     const xp = progress?.totalXp ?? 0;
@@ -300,6 +341,16 @@ const groupedWorkouts = Object.entries(
     const levelXp = progress?.xpIntoLevel ?? 0;
     const nextLevelXp = progress?.xpForNextLevel ?? 100;
     const medals = progress?.medals ?? 0;
+
+// Empties the form and goes back to the list
+function closeLogForm() {
+  setEditingWorkout(null);
+  setWorkoutName('');
+  setDuration('');
+  setStartExercises(undefined);
+  setGoodFormReps(undefined);
+  setScreen('Workouts');
+}
 
 async function saveWorkout(details: {
   workoutType: WorkoutType;
@@ -374,7 +425,7 @@ async function saveWorkout(details: {
   if (invalidExercise) {
     notify(
       'Check exercises',
-      'Enter valid sets, reps, and weight for each exercise.'
+      'Enter a name and valid sets, reps, and weight for each exercise.'
     );
     return;
   }
@@ -420,48 +471,19 @@ try {
       `Level: ${result.level}\n` +
       `Current streak: ${result.streak} days`
     );
+
+    await refreshData();
+    closeLogForm();
   } else {
     // Save a brand-new workout
     const reward = await logWorkout(workoutData);
+    const names = await fetchRewardNames(reward);
 
-    const lines: string[] = [];
-
-    if (reward.earnedXp) {
-      lines.push(`+${reward.xpGained} XP`);
-    } else {
-      lines.push(
-        'Saved. Workouts earn XP when they are 10+ minutes, up to 2 a day.'
-      );
-    }
-
-    if (reward.leveledUp) {
-      lines.push(`You reached level ${reward.level}!`);
-    }
-
-    if (reward.streak > 0) {
-      lines.push(
-        `Streak: ${reward.streak} day${reward.streak === 1 ? '' : 's'}`
-      );
-    }
-
-    if (reward.newAchievements.length > 0) {
-      lines.push('New badge unlocked!');
-    }
-
-    notify(
-      reward.leveledUp ? 'Level up!' : 'Workout saved',
-      lines.join('\n')
-    );
+    // the list loads behind the pop up, so it's ready when they press Done
+    closeLogForm();
+    setSavedResult({ workoutName: finalWorkoutName, minutes, reward, names });
+    void refreshData(); // it's saved, so don't hold the Save button for the list
   }
-
-  await refreshData();
-
-  setEditingWorkout(null);
-  setWorkoutName('');
-  setDuration('');
-  setStartExercises(undefined);
-  setGoodFormReps(undefined);
-  setScreen('Workouts');
   } catch (error) {
     if (error instanceof WorkoutRejected) {
       notify('Check workout', error.details.length > 0 ? error.details.join('\n') : error.message);
@@ -512,9 +534,12 @@ try {
     }
   };
 
+  const deleteWarning =
+    'The XP from this workout will be removed and your streak may change. This can\'t be undone.';
+
   if (Platform.OS === 'web') {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${workout.name}"? This cannot be undone.`
+      `Delete "${workout.name}"?\n\n${deleteWarning}`
     );
 
     if (confirmed) {
@@ -522,8 +547,8 @@ try {
     }
   } else {
     Alert.alert(
-      'Delete Workout',
-      `Are you sure you want to delete "${workout.name}"?`,
+      `Delete "${workout.name}"?`,
+      deleteWarning,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -553,12 +578,6 @@ function handleNewWorkout() {
   setDuration('');
   setScreen('Log');
 }
-    // The live push-up form check is a web page hosted next to the app on GitHub Pages.
-    const LIVE_FORM_CHECK_URL = 'https://neomorrison.github.io/CPSC491-Project/form-check/pushup.html';
-    const openLiveFormCheck = () => {
-      if (Platform.OS === 'web') window.open(LIVE_FORM_CHECK_URL, '_blank');
-      else void Linking.openURL(LIVE_FORM_CHECK_URL);
-    };
     const button = (label: string, action: () => void) => <Pressable accessibilityRole="button"
       onPress={action} style ={styles.primaryButton}><Text style={styles.buttonText}>{label}</Text></Pressable>;
     if (fontError) {
@@ -609,15 +628,36 @@ if (profileError) {
       {/* so a broken or deleted account can't get stuck here */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => supabase.auth.signOut()}
+        onPress={() => supabase.auth.signOut({ scope: 'local' })} // works offline too
       >
         <Text style={{ color: '#B42318' }}>Log out</Text>
       </Pressable>
     </View>
   );
 }
+
+if (showOnboarding) {
+  return (
+    <View
+      style={[
+        styles.root,
+        Platform.OS === 'web' && { height: windowHeight },
+      ]}
+    >
+      <StatusBar style="dark" />
+      <OnboardingScreen
+        displayName={profile.displayName}
+        experience={profile.experience}
+        plannedDays={profile.plannedDays}
+        onSave={saveProfile}
+        onDone={finishOnboarding}
+        onSkip={skipOnboarding}
+      />
+    </View>
+  );
+}
       return (
-         <View 
+         <Shell 
               style={[
                 styles.root,
                 Platform.OS === 'web' && { height: windowHeight },
@@ -637,6 +677,12 @@ if (profileError) {
    )}
    </View>
 
+    {screen === 'LiveFormCheck' ? (
+      // the camera view fills the space between the header and the bottom bar, so no scrolling
+      <View style={styles.fullScreenArea}>
+        <LiveFormCheckScreen onBack={() => setScreen('Workouts')} />
+      </View>
+    ) : (
     <ScrollView
       ref={scrollRef}
       style={styles.scroll}
@@ -645,6 +691,7 @@ if (profileError) {
        screen === 'Home' && styles.homeContent,
     ]}
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets // scrolls the field above the iPhone keyboard
       keyboardShouldPersistTaps="handled"
     >
           {/* Home receives shared data and navigation callbacks from App. */}
@@ -672,7 +719,7 @@ if (profileError) {
        <HomeSummary
           layout={homeLayout}
           workout={workout}
-          weeklyWorkouts={weeklyWorkouts.length}
+          weeklyWorkouts={weeklyGoalWorkouts}
           weeklyTarget={target}
           totalXp={xp}
           level={level}
@@ -718,6 +765,7 @@ if (profileError) {
            xpIntoLevel={levelXp}
            xpForNextLevel={nextLevelXp}
            onSaveProfile={saveProfile}
+           onGoalsChanged={() => { void refreshData(); }}
           onWorkoutPlanSaved={() => {
              // Reload today's card without touching workout history or goal state.
              void fetchTodaysPlan()
@@ -764,10 +812,6 @@ if (profileError) {
   
 {screen === 'Progress' && (
   <ProgressScreen
-    weeklyCounts={weeklyCounts}
-    weeklyLoading={weeklyLoading}
-    weeklyError={weeklyError}
-    onRetryWeeklyCounts={refreshWeeklyCounts}
     totalXp={xp}
     level={level}
     xpIntoLevel={levelXp}
@@ -779,7 +823,6 @@ if (profileError) {
       0
     )}
     streak={streak}
-    workoutDates={workouts.map(workout => workout.date)}
     workouts={workouts.map(workout => ({
       date: workout.date,
       minutes: workout.minutes,
@@ -801,6 +844,9 @@ if (profileError) {
     onSave={saveWorkout}
     onBack={() => setScreen('Home')}
     startExercises={startExercises}
+    saving={saving}
+    // history is oldest first
+    lastWorkout={workouts[workouts.length - 1]}
     onFormCheck={() => setScreen('FormCheck')}
   />
 )}
@@ -809,6 +855,11 @@ if (profileError) {
   <FormCheckScreen
     onBack={() => setScreen('Workouts')}
     onLogSet={result => {
+      // an edit they left open would load over the squat set
+      if (editingWorkout) {
+        setEditingWorkout(null);
+        setDuration('');
+      }
       setWorkoutName('Squats');
       setStartExercises([{ name: 'Squat', sets: 1, reps: result.reps.length }]);
       setGoodFormReps(result.deepReps);
@@ -826,7 +877,7 @@ if (profileError) {
       Your recent workout activity
     </Text>
 
-    {button('Live form check (push-ups)', openLiveFormCheck)}
+    {button('Live form check (push-ups)', () => setScreen('LiveFormCheck'))}
     <Text style={[styles.caption, { textAlign: 'center' }]}>or</Text>
     {button('Check my squat form', () => setScreen('FormCheck'))}
     <TextInput
@@ -1082,13 +1133,14 @@ groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
 )}
 
 </ScrollView>
+    )}
     <BottomNav
   selected={
     screen === 'Challenges'
       ? 'Home'
       : screen === 'Achievements'
         ? 'Profile'
-        : screen === 'FormCheck'
+        : screen === 'FormCheck' || screen === 'LiveFormCheck'
           ? 'Workouts'
           : screen
   }
@@ -1101,7 +1153,14 @@ groupedWorkouts.map(([monthKey, monthWorkouts], index) => {
   }}
 
 />
-</View>
+    <WorkoutResult
+      result={savedResult}
+      onDone={() => {
+        setSavedResult(null);
+        setScreen('Workouts');
+      }}
+    />
+</Shell>
  );
 }
 
@@ -1122,6 +1181,11 @@ const styles = StyleSheet.create({
 },
 
 scroll: {
+  flex: 1,
+  minHeight: 0,
+},
+
+fullScreenArea: {
   flex: 1,
   minHeight: 0,
 },

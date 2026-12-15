@@ -3,6 +3,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { loadProfile } from "../_shared/data.ts";
+import { XP } from "../_shared/gamification/xp.ts";
 import { userClient, userIdFromToken } from "../_shared/supabase.ts";
 import { handleStreakCalendar, type StreakCalendarDeps } from "./handler.ts";
 
@@ -14,7 +15,14 @@ const deps: StreakCalendarDeps = {
     const db = userClient(authHeader);
     try {
       const profile = await loadProfile(db, userId);
-      const { data, error } = await db.from("workouts").select("workout_date").eq("user_id", userId);
+      // only workouts long enough to earn XP count for the streak, the same as daily-streaks
+      const { data, error } = await db
+        .from("workouts")
+        .select("workout_date")
+        .eq("user_id", userId)
+        .gte("minutes", XP.minMinutesForXp)
+        .order("workout_date", { ascending: false })
+        .limit(1000);
       if (error) throw new Error(error.message);
       return {
         timeZone: profile.time_zone,

@@ -10,11 +10,12 @@ export interface LevelUnlock {
   unlock: string;
 }
 
-// themes you unlock by leveling up (shown on the level up screen)
+// themes you unlock by leveling up. Keep these the same as the themes with a
+// minimumLevel above 1 in app/src/theme/profileThemes.ts (an app test checks they match)
 export const LEVEL_UNLOCKS: LevelUnlock[] = [
-  { level: 8, unlock: "theme:ember" },
-  { level: 12, unlock: "theme:tide" },
-  { level: 20, unlock: "theme:aurora" },
+  { level: 15, unlock: "theme:aurora" },
+  { level: 20, unlock: "theme:abyss" },
+  { level: 25, unlock: "theme:vivid_orchid" },
 ];
 
 export function totalXpToReach(level: number): number {

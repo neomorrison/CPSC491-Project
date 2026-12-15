@@ -12,45 +12,54 @@ import {
     type StreakCalendar as StreakCalendarData,
     type StreakDayStatus,
   } from '../lib/workouts';
+import { formatDay, streakMessage } from '../lib/progressHistory';
 
   const STATUS_STYLES: Record<
   StreakDayStatus,
-  { background: string; color: string; label: string }
+  // mark is the small sign in the tile, so the color is never the only clue
+  { background: string; color: string; label: string; mark: string }
 > = {
   workout: {
     background: '#028A8A',
     color: '#FFFFFF',
     label: 'Workout completed',
+    mark: '✓',
   },
   made_up: {
     background: '#B7EFDE',
     color: '#006868',
     label: 'Made up',
+    mark: '+',
   },
   frozen: {
     background: '#DCEBFA',
     color: '#245B91',
     label: 'Freeze used',
+    mark: '*',
   },
   missed: {
     background: '#FFD5D5',
     color: '#B42318',
     label: 'Missed workout',
+    mark: '✕',
   },
   make_up_open: {
     background: '#FFA7D6',
     color: '#80335F',
     label: 'Make-up available',
+    mark: '!',
   },
   due: {
     background: '#FFAA75',
     color: '#703A16',
     label: 'Due today',
+    mark: '•',
   },
   rest: {
     background: '#EEEEEE',
     color: '#526666',
     label: 'Rest day',
+    mark: '·',
   },
 };
 
@@ -151,12 +160,17 @@ const calendarDays = [
 }),
 ];
 
+  const message = calendar ? streakMessage(calendar) : null;
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Streak Calendar</Text>
 
       {loading ? (
-        <ActivityIndicator color="#028A8A" />
+        <ActivityIndicator
+          color="#028A8A"
+          accessibilityLabel="Loading your streak calendar"
+        />
       ) : error ? (
         <View style={{ gap: 8 }}>
           <Text style={styles.error}>{error}</Text>
@@ -164,6 +178,7 @@ const calendarDays = [
           <Pressable
             accessibilityRole="button"
             onPress={() => setRequestId(previous => previous + 1)}
+            style={styles.retryButton}
           >
             <Text style={styles.retry}>Try again</Text>
           </Pressable>
@@ -244,7 +259,7 @@ const calendarDays = [
             <View key={item.date} style={styles.dayCell}>
               <View
                 accessible
-                accessibilityLabel={`${item.date}, ${
+                accessibilityLabel={`${formatDay(item.date, calendar.today)}, ${
                   item.isFuture
                     ? 'Future date'
                     : status?.label ?? 'No recorded status'
@@ -272,6 +287,12 @@ const calendarDays = [
                 >
                   {item.day}
                 </Text>
+
+                {status && (
+                  <Text style={[styles.dayMark, { color: status.color }]}>
+                    {status.mark}
+                  </Text>
+                )}
               </View>
             </View>
           );
@@ -286,7 +307,11 @@ const calendarDays = [
           styles.legendColor,
           { backgroundColor: status.background },
         ]}
-      />
+      >
+        <Text style={[styles.legendMark, { color: status.color }]}>
+          {status.mark}
+        </Text>
+      </View>
       <Text style={styles.legendLabel}>
         {status.label}
       </Text>
@@ -304,21 +329,11 @@ const calendarDays = [
   </Text>
 
 
-  {calendar.pendingMissedDay ? (
-  <Text style={styles.warningText}>
-    You missed your workout on {calendar.pendingMissedDay}.
-    Complete a workout today to make it up and protect
-    your streak.
-  </Text>
-) : calendar.atRisk ? (
-  <Text style={styles.warningText}>
-    Complete a workout today to protect your streak.
-  </Text>
-) : (
-  <Text style={styles.protectionText}>
-    Your streak is not currently at risk.
-  </Text>
-)}
+  {message && (
+    <Text style={message.warning ? styles.warningText : styles.protectionText}>
+      {message.text}
+    </Text>
+  )}
 
 </View>
 
@@ -338,16 +353,17 @@ const styles = StyleSheet.create({
       },
       protectionTitle: {
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'Inter_700Bold',
         color: '#006868',
       },
       protectionText: {
+        fontFamily: 'Inter_400Regular',
         fontSize: 12,
         color: '#526666',
       },
       warningText: {
         fontSize: 12,
-        fontWeight: '600',
+        fontFamily: 'Inter_600SemiBold',
         color: '#B42318',
       },
   legend: {
@@ -366,11 +382,19 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   legendColor: {
-    width: 12,
-    height: 12,
-    borderRadius: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendMark: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 10,
+    lineHeight: 12,
   },
   legendLabel: {
+    fontFamily: 'Inter_400Regular',
     flex: 1,
     fontSize: 11,
     color: '#526666',
@@ -383,8 +407,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   navButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: '#E4F5EF',
     alignItems: 'center',
@@ -392,7 +416,7 @@ const styles = StyleSheet.create({
   },
   navArrow: {
     fontSize: 28,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
     color: '#006868',
   },
   navDisabled: {
@@ -413,10 +437,11 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
     color: '#006868',
   },
   statLabel: {
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     color: '#203535',
     textAlign: 'center',
@@ -424,7 +449,7 @@ const styles = StyleSheet.create({
   },
   monthTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
     color: '#203535',
     textAlign: 'center',
   },
@@ -438,7 +463,7 @@ const styles = StyleSheet.create({
   },
   weekday: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
     color: '#526666',
     textAlign: 'center',
     paddingVertical: 6,
@@ -451,8 +476,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayNumber: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  dayMark: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 10,
+    lineHeight: 12,
   },
 
   card: {
@@ -463,16 +494,21 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
     color: '#203535',
   },
   error: {
+    fontFamily: 'Inter_400Regular',
     color: '#B42318',
     fontSize: 14,
   },
+  retryButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
   retry: {
-    color: '#028A8A',
-    fontWeight: '600',
-    paddingVertical: 8,
+    color: '#006868',
+    fontFamily: 'Inter_600SemiBold',
   },
 });

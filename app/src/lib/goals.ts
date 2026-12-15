@@ -38,6 +38,7 @@ export type Goal = {
   doneThisWeek: boolean; // weekly goals only
   weekly: boolean;
   groupId: string | null; // targets saved together as one goal share this
+  finished?: boolean; // a milestone the backend marked completed, so it can't be edited
 };
 
 // One goal as the user sees it: a name and one or more targets.
@@ -50,6 +51,49 @@ export type GoalGroup = {
 };
 
 export type GoalTarget = { type: GoalType; target: number };
+
+// A target the form can fill in for people who don't know where to start
+export type StarterGoal = GoalTarget & { label: string };
+
+const STARTER_GOALS: StarterGoal[] = [
+  { type: 'workouts_per_week', target: 3, label: '3 workouts a week' },
+  { type: 'minutes_per_week', target: 90, label: '90 minutes a week' },
+  { type: 'total_workouts', target: 25, label: '25 total workouts' },
+  { type: 'active_days_per_week', target: 3, label: '3 active days a week' },
+  { type: 'streak', target: 7, label: '7 day streak' },
+];
+
+// Up to 3 suggestions, skipping types they already have an active goal for
+// (you can only have one active goal of each type)
+export function starterGoals(activeGoals: Goal[]): StarterGoal[] {
+  return STARTER_GOALS
+    .filter(item => !activeGoals.some(goal => goal.type === item.type))
+    .slice(0, 3);
+}
+
+// Is this goal hit? doneThisWeek is saved per goal type, so it can come from an older goal of
+// the same type, or from before the target was raised. Only the progress counts.
+export function isGoalDone(goal: Goal): boolean {
+  return goal.finished === true || goal.progress >= goal.target;
+}
+
+// Everything for the Completed tab: active goals that are hit right now, then the milestones
+// that are finished for good. If a goal got completed between the two requests it's in both
+// lists, so the finished one wins.
+export function completedTabGoals(activeGoals: Goal[], finishedGoals: Goal[]): Goal[] {
+  const hit = activeGoals.filter(
+    goal => isGoalDone(goal) && !finishedGoals.some(item => item.id === goal.id)
+  );
+  return [...hit, ...finishedGoals];
+}
+
+// The label under a goal in the Completed tab
+export function goalDoneLabel(goal: Goal): string {
+  if (goal.weekly) return 'Done this week';
+  if (goal.finished) return 'Completed';
+  // the backend finishes it and gives the XP when the next workout is logged
+  return 'Target reached. Log your next workout to finish it.';
+}
 
 async function signedInUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
@@ -102,7 +146,7 @@ export function groupGoals(goals: Goal[]): GoalGroup[] {
       groups.push(group);
     }
     group.goals.push(goal);
-    if (!goal.doneThisWeek && goal.progress < goal.target) group.done = false;
+    if (!isGoalDone(goal)) group.done = false;
   }
 
   return groups;
@@ -118,7 +162,7 @@ export async function fetchCompletedGoals(): Promise<Goal[]> {
     .select('goal_id, type, target, name, progress, done_this_week, group_id')
     .eq('user_id', userId)
     .eq('status', 'completed')
-    .order('start_date');
+    .order('start_date', { ascending: false });
 
   if (error) throw error;
 
@@ -128,10 +172,11 @@ export async function fetchCompletedGoals(): Promise<Goal[]> {
     label: typeInfo(row.type).label,
     name: row.name,
     target: row.target,
-    progress: Math.max(row.progress, row.target), // a streak can drop after it's done
+    progress: row.target, // a streak can drop after it's done, and total workouts keep going up
     doneThisWeek: true,
     weekly: false,
     groupId: row.group_id,
+    finished: true,
   }));
 }
 

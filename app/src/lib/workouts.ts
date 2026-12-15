@@ -47,6 +47,7 @@ export type Progress = {
   latestMedals: { id: string; name: string }[]; // the 3 most recent, newest first
   activeGoals: number;
   weeklyGoalXp?: number; // XP for hitting the weekly goal, only if they set one
+  weeklyGoalStart?: string; // workouts before this day don't count for it
   challengesCompleted: number; // how many different challenges they've finished
   challengesTotal: number;
 };
@@ -64,13 +65,26 @@ export type NewWorkout = {
   notes: string;
 };
 
+// one line of XP. reason is what the backend saved, for example "workout",
+// "streak_bonus", "challenge:squats_50", "goal:workouts_per_week" or "achievement:first_workout"
+export type XpEvent = { amount: number; reason: string };
+
 export type WorkoutReward = {
-  earnedXp: boolean;
+  earnedXp: boolean; // false when the workout itself gave no XP (too short, or a 3rd that day)
   xpGained: number;
+  xpEvents: XpEvent[];
+  totalXp?: number; // after this workout
   leveledUp: boolean;
-  level: number;
+  level: number; // after this workout
+  levelBefore: number;
   streak: number;
   newAchievements: string[];
+};
+
+// Names for the challenges and medals in a reward, by id
+export type RewardNames = {
+  challenges: Record<string, string>;
+  achievements: Record<string, { name: string; category: string }>;
 };
 
 // The backend said no, and details says why (for example "date can't be in the future")
@@ -158,7 +172,7 @@ export async function fetchProgress(): Promise<Progress> {
     supabase.from('profiles').select('planned_days').eq('id', userId).single(),
     supabase
       .from('goals')
-      .select('target')
+      .select('target, start_date')
       .eq('user_id', userId)
       .eq('type', 'workouts_per_week')
       .eq('status', 'active')
@@ -235,6 +249,7 @@ export async function fetchProgress(): Promise<Progress> {
     }),
     activeGoals: goals.count ?? 0,
     weeklyGoalXp: goal.data ? WEEKLY_GOAL_XP : undefined,
+    weeklyGoalStart: goal.data?.start_date,
     // you can join a challenge again after finishing it, so count each one once
     challengesCompleted:
       new Set((challenges.data ?? []).map(row => row.challenge_id)).size +
@@ -253,13 +268,15 @@ export async function fetchWorkouts(): Promise<SavedWorkout[]> {
     // '*' so this works before and after the workout title column exists
     .select('*, workout_exercises (name, sets, reps, weight_lb, position), xp_events (amount, reason)')
     .eq('user_id', userId)
-    .order('workout_date', { ascending: true })
-    .order('created_at', { ascending: true })
+    // newest first, so someone past the limit loses their oldest workouts and not today's
+    .order('workout_date', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(500);
 
   if (error) throw error;
 
-  return (data ?? []).map(row => ({
+  // the app wants them oldest first
+  return (data ?? []).reverse().map(row => ({
     id: row.id,
     name: row.title || row.type.charAt(0).toUpperCase() + row.type.slice(1) + ' workout',
     minutes: row.minutes,
@@ -363,14 +380,79 @@ export async function logWorkout(workout: NewWorkout): Promise<WorkoutReward> {
   });
 
   if (error) throw await backendError(error);
+  return toReward(data);
+}
+
+// The log-workout answer in the shape the result screen uses. The workout is already
+// saved at this point, so a missing field gets a safe value instead of an error.
+export function toReward(data: any): WorkoutReward {
+  const xpEvents: XpEvent[] = (Array.isArray(data?.xpEvents) ? data.xpEvents : [])
+    .filter((event: any) => typeof event?.amount === 'number' && typeof event?.reason === 'string')
+    .map((event: any) => ({ amount: event.amount, reason: event.reason }));
+  const xpGained = data?.xpGained ?? xpEvents.reduce((sum, event) => sum + event.amount, 0);
+  const level = data?.levelAfter ?? data?.level?.level ?? 1;
+  const levelBefore = data?.levelBefore ?? (data?.leveledUp ? level - 1 : level);
 
   return {
-    earnedXp: data.earnedXp,
-    xpGained: data.xpGained,
-    leveledUp: data.leveledUp,
-    level: data.level?.level ?? data.levelAfter,
-    streak: data.streak?.current ?? 0,
-    newAchievements: data.newAchievements ?? [],
+    earnedXp: data?.earnedXp ?? xpGained > 0,
+    xpGained,
+    xpEvents,
+    totalXp: data?.totalXp,
+    leveledUp: data?.leveledUp ?? level > levelBefore,
+    level,
+    levelBefore,
+    streak: data?.streak?.current ?? 0,
+    newAchievements: data?.newAchievements ?? [],
+  };
+}
+
+// The reward only has ids, so look up the names to show. Most workouts don't finish a
+// challenge or earn a medal, and then this doesn't ask the server for anything.
+// A failed lookup is fine: the result screen says "New medal" instead.
+export async function fetchRewardNames(reward: WorkoutReward): Promise<RewardNames> {
+  const names: RewardNames = { challenges: {}, achievements: {} };
+  const challengeIds = reward.xpEvents
+    .filter(event => event.reason.startsWith('challenge:'))
+    .map(event => event.reason.slice('challenge:'.length));
+
+  try {
+    const [challenges, achievements] = await Promise.all([
+      challengeIds.length > 0
+        ? supabase.from('challenges').select('id, name').in('id', challengeIds)
+        : null,
+      reward.newAchievements.length > 0
+        ? supabase.from('achievements').select('id, name, category').in('id', reward.newAchievements)
+        : null,
+    ]);
+    for (const row of challenges?.data ?? []) names.challenges[row.id] = row.name;
+    for (const row of achievements?.data ?? []) {
+      names.achievements[row.id] = { name: row.name, category: row.category };
+    }
+  } catch {
+    // keep whatever names we got
+  }
+  return names;
+}
+
+// The parts of an old workout worth filling in again. The date, time and notes are
+// about that day, so those stay out.
+export function repeatDetails(workout: SavedWorkout) {
+  const workoutType: WorkoutType = workout.workoutType ?? 'Other';
+  return {
+    workoutType,
+    // the other types are always named after the type
+    name: workoutType === 'Other' ? workout.name : '',
+    minutes: String(workout.minutes),
+    outdoor: workout.outdoor ?? false,
+    intensity: workout.intensity ?? ('Moderate' as Intensity),
+    // 0 means it was never filled in, so leave the box empty
+    exercises: (workout.exercises ?? []).map((exercise, index) => ({
+      id: index + 1,
+      name: exercise.name,
+      sets: exercise.sets > 0 ? String(exercise.sets) : '',
+      reps: exercise.reps > 0 ? String(exercise.reps) : '',
+      weight: exercise.weight > 0 ? String(exercise.weight) : '',
+    })),
   };
 }
 
@@ -410,54 +492,4 @@ export async function deleteWorkout(workoutId: string): Promise<WorkoutChange> {
 
   if (error) throw await backendError(error);
   return toChange(data);
-}
-
-export type WeekCount = {
-  weekStart: string; // the Monday, YYYY-MM-DD
-  workouts: number;
-  minutes: number;
-};
-
-function toDateKey(date: Date): string {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-}
-
-// Workouts and minutes for each of the last few weeks, oldest first, for the Progress chart.
-// Weeks with no workouts are included as 0 so the chart has no gaps.
-export async function fetchWeeklyCounts(weeks = 8): Promise<WeekCount[]> {
-  const userId = await signedInUserId();
-
-  // the Monday of this week, then go back
-  const today = new Date();
-  const thisMonday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
-  const result: WeekCount[] = [];
-  for (let i = weeks - 1; i >= 0; i--) {
-    const monday = new Date(thisMonday);
-    monday.setDate(monday.getDate() - 7 * i);
-    result.push({ weekStart: toDateKey(monday), workouts: 0, minutes: 0 });
-  }
-
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('workout_date, minutes')
-    .eq('user_id', userId)
-    .gte('workout_date', result[0].weekStart);
-
-  if (error) throw error;
-
-  for (const row of data ?? []) {
-    // the last week that starts on or before this workout's date
-    for (let i = result.length - 1; i >= 0; i--) {
-      if (row.workout_date >= result[i].weekStart) {
-        result[i].workouts++;
-        result[i].minutes += row.minutes;
-        break;
-      }
-    }
-  }
-  return result;
 }

@@ -1,5 +1,5 @@
 Pictures for the cues. One PNG per cue, named exactly like this, in this folder.
-A square picture works best (it is shown at 64 x 64). Until a file exists, the page shows no box for that cue.
+A square picture works best (it is shown at 56 x 56). Until a file exists, the page shows no box for that cue.
 
 side-depth.png        side   Chest down to the floor
 side-lockout.png      side   Arms straight at the top

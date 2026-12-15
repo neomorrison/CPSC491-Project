@@ -73,7 +73,7 @@ describe("processWorkout", () => {
     expect(r.xpGained).toBe(0);
   });
 
-  it("GT-3: crossing a level boundary reports the level up and the unlock", () => {
+  it("GT-3: crossing a level boundary reports the level up", () => {
     const r = processWorkout(
       { type: "strength", date: "2026-11-02", minutes: 30 },
       ctx({ totalXp: totalXpToReach(7) + 690, unlockedAchievements: new Set(["first_workout"]) }),
@@ -81,7 +81,16 @@ describe("processWorkout", () => {
     expect(r.levelBefore).toBe(7);
     expect(r.levelAfter).toBe(8);
     expect(r.leveledUp).toBe(true);
-    expect(r.unlocks).toEqual(["theme:ember"]);
+    expect(r.unlocks).toEqual([]); // no theme unlocks at level 8
+  });
+
+  it("reaching level 15 reports the Aurora theme", () => {
+    const r = processWorkout(
+      { type: "strength", date: "2026-11-02", minutes: 30 },
+      ctx({ totalXp: totalXpToReach(15) - 10, unlockedAchievements: new Set(["first_workout"]) }),
+    );
+    expect(r.levelAfter).toBe(15);
+    expect(r.unlocks).toEqual(["theme:aurora"]);
   });
 
   it("finishing a joined challenge pays out once", () => {

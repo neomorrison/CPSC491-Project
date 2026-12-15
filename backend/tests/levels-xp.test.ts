@@ -36,8 +36,11 @@ describe("levels", () => {
     expect(rankFor(4)).toBe("Starter");
     expect(rankFor(8)).toBe("Regular");
     expect(rankFor(20)).toBe("Legend");
-    expect(unlocksBetween(7, 8)).toEqual(["theme:ember"]);
-    expect(unlocksBetween(8, 9)).toEqual([]);
+    expect(unlocksBetween(7, 8)).toEqual([]);
+    expect(unlocksBetween(14, 15)).toEqual(["theme:aurora"]);
+    expect(unlocksBetween(15, 16)).toEqual([]);
+    // several levels at once give every unlock on the way
+    expect(unlocksBetween(14, 25)).toEqual(["theme:aurora", "theme:abyss", "theme:vivid_orchid"]);
   });
 });
 

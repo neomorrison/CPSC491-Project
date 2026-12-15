@@ -21,17 +21,19 @@ There's also an optional AI part. You can connect your own AI assistant (Claude,
 
 ## What works right now
 
-- Sign up, log in, log out, delete account
+- Sign up, log in, log out, password reset, a short first-time setup, delete account
 - Logging workouts (11 workout types, exercises with sets/reps/weight, outdoor workouts), editing and deleting them
 - XP and levels, worked out on the backend so they can't be faked from the app
 - Streaks with a grace day, so missing one day doesn't reset you
+- A summary after every workout that shows where the XP came from, and a level up screen
+- Progress charts for workouts, minutes and XP over time, plus a streak calendar
 - Medals that unlock automatically, and challenges you join (harder ones unlock at higher levels)
 - Goals: workouts, minutes or active days per week, a streak target, or total workouts
 - Weekly plan from the AI assistant shows up as Today's Workout on Home
-- Profile customization: avatars and frames that unlock with levels
+- Profile customization: avatars, frames and themes that unlock with levels
+- Home cards you can hide and reorder
+- Form check: squats from a recorded video, push-ups live with the camera
 - MCP server so an AI assistant can read your data (only if you allow it) and suggest plans
-
-Still in progress: the Goals, Settings and AI Connections screens, the progress chart, customizing the Home cards, and OAuth so assistants can log in without a password. The data functions for all of these are already in `app/src/lib`.
 
 ## Tech stack
 

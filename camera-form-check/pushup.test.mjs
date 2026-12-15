@@ -58,6 +58,43 @@ assert.equal(guessView(fakeSide({ depth: 0.3 }), W, H), "side");
 assert.equal(guessView(fakeFront(), W, H), "front");
 assert.equal(guessView([], W, H), null);
 
+// ---- upright and sideways pictures ----
+// The same body, the same size in pixels, filmed with the phone upright (720 x 1280) and on its side
+// (1280 x 720). Body points come as a share of the picture, so this only works out if the width and
+// height are used the right way round.
+const inPicture = (lm, width, height) =>
+  lm.map((l) => ({ ...l, x: (l.x * W * 0.5 + (width - W * 0.5) / 2) / width, y: (l.y * H * 0.5 + (height - H * 0.5) / 2) / height }));
+const sameMeasures = (view, lm, label) => {
+  const upright = measure(view, inPicture(lm, 720, 1280), 720, 1280);
+  const sideways = measure(view, inPicture(lm, 1280, 720), 1280, 720);
+  assert.equal(upright.inPosition, true, label + " is in position in an upright picture");
+  for (const [key, value] of Object.entries(sideways)) {
+    if (typeof value === "number") near(upright[key], value, 1e-6);
+    else assert.equal(upright[key], value, label + ": " + key);
+  }
+  assert.equal(guessView(inPicture(lm, 720, 1280), 720, 1280), view, label + ": the view is guessed from an upright picture");
+  assert.equal(guessView(inPicture(lm, 1280, 720), 1280, 720), view);
+};
+for (const depth of [0, 0.5, 1]) {
+  sameMeasures("side", fakeSide({ depth }), "side view at depth " + depth);
+  sameMeasures("side", fakeSide({ depth, sag: 0.1, headDrop: 60 }), "sagging side view at depth " + depth);
+}
+for (const height of [1.4, 0.9, 0.45]) sameMeasures("front", fakeFront({ height, handWidth: 1.3, elbowWidth: 1.8 }), "front view at height " + height);
+near(measure("side", inPicture(fakeSide({ depth: 1, bottomElbow: 85 }), 720, 1280), 720, 1280).elbow, 85, 1);
+
+// and a whole set counts the same in both
+for (const [width, height] of [[720, 1280], [1280, 720], [480, 640]]) {
+  for (const view of ["side", "front"]) {
+    const set = new FormSession("normal", view);
+    for (let i = 0; i <= 9 * 30; i++) {
+      const lm = fakeAt(view, "normal", i / 30).map((l) => ({ ...l, x: (l.x * W * 0.35 + (width - W * 0.35) / 2) / width, y: (l.y * H * 0.35 + (height - H * 0.35) / 2) / height }));
+      set.update(measure(view, lm, width, height));
+    }
+    assert.equal(set.reps.length, 3, view + " view, " + width + " x " + height + ": three reps");
+    assert.ok(summaryLines(set.summary()).every((l) => l.good !== false), view + " view, " + width + " x " + height + ": a clean set is all green");
+  }
+}
+
 // ---- cue ranges ----
 assert.equal(passes({ max: 95 }, 90), true);
 assert.equal(passes({ max: 95 }, 100), false);
