@@ -9,7 +9,7 @@ testuserpassword
 
 Our CPSC 491 capstone project.
 
-Team: Gala Ferdaous, Stav (Vats) Sendrovitz, Jocelyn Mendoza, Neo Morrison
+Team: Gala Ferdaous, Stav Sendrovitz, Jocelyn Mendoza, Neo Morrison
 
 ## What the app is
 
@@ -84,7 +84,7 @@ See `mcp-server/README.md` for setup and how to connect an assistant app.
 
 - **Gala:** UI/UX design, Figma screens, colors and components, the medals and level rewards, Home/ Home Customization, Navigation Bar, Profile, Sign up/ Sign in, Challenges, Medals/Achievements, Appearance, Settings, AI connection, Goals and Weekly Plan screens. 
 - **Jocelyn:** workout logging, workout history and progress screens, workout editing and deletion, exercise management, XP display and reward adjustment integration, progress visualizations, UI and navigation fixes, and functional and regression testing.
-- **Vats:** MCP server, AI weekly plans and feedback, plan safety rules and test cases, AI Connections functions
+- **Stav:** MCP server (local and hosted, with Supabase sign-in and the consent screen), AI weekly plans and feedback, plan safety and injury rules with test cases, AI Connections functions, live push-up form check
 - **Neo:** database and logins, the XP/level/streak/medal/goal engine, edge functions, connecting the screens to the database, CI and deploys
 
 ## How we work
