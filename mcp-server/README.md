@@ -1,7 +1,7 @@
 # MCP Server
 
 Connects a user's AI assistant (like Claude or ChatGPT) to the app through the Model Context
-Protocol. The assistant can read the user's fitness data and suggest workout plans. Owner: Vats.
+Protocol. The assistant can read the user's fitness data and suggest workout plans. Owner: Stav.
 
 The app works fully without this. It is optional and the user has to turn it on.
 
