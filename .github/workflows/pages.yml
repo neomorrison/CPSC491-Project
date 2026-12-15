@@ -1,7 +1,7 @@
 # Builds the web version of the app and publishes it to GitHub Pages:
 #   https://neomorrison.github.io/CPSC491-Project/
 #
-# Runs on every push to main that changes app/, and from the Actions tab ("Run workflow").
+# Runs on every push to main that changes app/ or camera-form-check/, and from the Actions tab ("Run workflow").
 #
 # Setup (once): Settings > Pages > Source: GitHub Actions, and add two repository
 # variables (Settings > Secrets and variables > Actions > Variables):
@@ -16,6 +16,7 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "camera-form-check/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -40,7 +41,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
 

@@ -38,7 +38,7 @@ Diagrams: [architecture](../docs/diagrams/1-architecture.png), [tables](../docs/
 
 ## Setup
 
-You need Node 20 or newer. For the local database you also need Docker Desktop running.
+You need Node 22.13 or newer. For the local database you also need Docker Desktop running.
 
 ```
 cd backend
@@ -173,7 +173,7 @@ and can be up to 2 days ago.
   "levelBefore": 7,
   "levelAfter": 8,
   "leveledUp": true,
-  "unlocks": ["theme:ember"],
+  "unlocks": [],
   "streak": { "current": 6, "best": 12, "freezesLeft": 1, "atRisk": false, "pendingMissedDay": null },
   "challenges": [{ "challengeId": "squats_50", "periodStart": "2026-11-02", "progress": 30, "completed": false, "justCompleted": false }],
   "goals": [{ "goalId": "...", "type": "workouts_per_week", "weekStart": "2026-11-02", "progress": 2, "completed": false, "justCompleted": false }],

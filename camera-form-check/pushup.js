@@ -21,7 +21,7 @@ const P = {
 };
 
 // Shown on the page, so it is plain which version the browser is running.
-export const VERSION = 7;
+export const VERSION = 8;
 
 const SEEN = 0.5; // below this a body point is treated as not seen
 
