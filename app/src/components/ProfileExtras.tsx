@@ -29,7 +29,7 @@ type ProfileExtraProps = {
     medals?: Medal[]; 
     activeGoals?: number;
     availableUnlocks?: number;
-    connectedAssistants?: number; 
+    aiAccess?: string; // what assistants may do, left out until it is known
     onOpen?: (destination: Destination) => void;
 }; 
 
@@ -37,7 +37,7 @@ export default function ProfileExtras({
     medals = [],
     activeGoals = 0, 
     availableUnlocks = 0, 
-    connectedAssistants = 0, 
+    aiAccess = 'Choose what assistants can do',
     onOpen, 
 }: ProfileExtraProps) {
     function open(destination: Destination) {
@@ -83,11 +83,7 @@ export default function ProfileExtras({
         // AI connections tab 
         {
             title: 'AI connections' as const, 
-            subtitle: `${connectedAssistants} ${
-               connectedAssistants === 1 
-               ? 'assistant'
-            : 'assistants'
-            } connected`, 
+            subtitle: aiAccess, 
              fill: '#FFAA75',
              stroke: '#EF6006', 
         }, 

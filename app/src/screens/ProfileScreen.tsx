@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -21,6 +20,8 @@ import SettingsScreen from './SettingsScreen';
 import GoalsScreen from './GoalsScreen';
 import AiConnectionsScreen from './AiConnectionsScreen';
 import { fetchGoals } from '../lib/goals';
+import { fetchAiSettings } from '../lib/ai';
+import { aiAccessLabel } from '../lib/profile';
 import type { AppearanceData } from '../lib/appearance';
 import {
   fetchWorkoutLabels,
@@ -50,6 +51,7 @@ type ProfileScreenProps = {
   latestMedals?: { id: string; name: string }[];
   activeGoals?: number;
   onSaveProfile: (changes: ProfileEdits) => Promise<void>;
+  onGoalsChanged: () => void;
   onWorkoutPlanSaved: () => void;
 };
 
@@ -79,6 +81,7 @@ export default function ProfileScreen({
   xpIntoLevel,
   xpForNextLevel,
   onSaveProfile,
+  onGoalsChanged,
   themeId,
   onThemeSaved, 
   onOpenAchievements,
@@ -89,7 +92,8 @@ export default function ProfileScreen({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // which Appearance tab to open on. null = closed
+  const [appearanceTab, setAppearanceTab] = useState<'Themes' | 'Avatars' | null>(null);
   const [profileSection, setProfileSection] =
   useState<'Settings' | 'Goals' | 'AI connections' | 'Workout Plan' | null>(null);
 
@@ -111,6 +115,28 @@ useEffect(() => {
     })
     .catch(() => {
       // Preserve the last known count if this refresh fails.
+    });
+
+  return () => {
+    active = false;
+  };
+}, [profileSection]);
+
+// What assistants may do right now. Read again after a visit to AI connections.
+const [aiAccess, setAiAccess] = useState<string | undefined>();
+
+useEffect(() => {
+  if (profileSection !== null) return;
+
+  let active = true;
+  setAiAccess(undefined);
+
+  fetchAiSettings()
+    .then(settings => {
+      if (active) setAiAccess(aiAccessLabel(settings));
+    })
+    .catch(() => {
+      // The row keeps its neutral text, so it never claims something we couldn't check.
     });
 
   return () => {
@@ -249,7 +275,7 @@ if (profileSection === 'Workout Plan') {
 
 if (profileSection === 'Goals') {
   return (
-    <GoalsScreen onBack={() => setProfileSection(null)} />
+    <GoalsScreen onBack={() => setProfileSection(null)} onChanged={onGoalsChanged} />
   );
 }
 
@@ -265,11 +291,12 @@ if (profileSection === 'AI connections') {
   );
 }
 
-    if (appearanceOpen) {
+    if (appearanceTab) {
   return (
     <AppearanceScreen
       displayName={displayName}
-      onBack={() => setAppearanceOpen(false)}
+      initialTab={appearanceTab}
+      onBack={() => setAppearanceTab(null)}
       onThemeSaved={theme => {
       onThemeSaved(theme);
       setAppearanceRevision(value => value + 1);
@@ -318,12 +345,9 @@ if (profileSection === 'AI connections') {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                Alert.alert(
-                  'Appearance',
-                  'Earned avatar selection will be added here.'
-                )
-              }
+              disabled={saving}
+              // The form stays open underneath with its draft, so going back loses nothing.
+              onPress={() => setAppearanceTab('Avatars')}
               style={styles.avatarButton}
             >
               <Text style={styles.buttonText}>
@@ -346,7 +370,7 @@ if (profileSection === 'AI connections') {
                   displayName: value,
                 }))
               }
-              maxLength={40}
+              maxLength={60}
               style={styles.input}
             />
           </View>
@@ -492,9 +516,10 @@ if (profileSection === 'AI connections') {
           ].filter(minimumLevel => level >= minimumLevel).length}
          medals={latestMedals}
          activeGoals={goalCount}
+         aiAccess={aiAccess}
          onOpen={destination => {
            if (destination === 'Appearance') {
-             setAppearanceOpen(true);
+             setAppearanceTab('Themes');
              return;
            }
 
@@ -519,7 +544,7 @@ if (profileSection === 'AI connections') {
       {/* AuthGate notices the sign out and goes back to the log in screen */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => supabase.auth.signOut()}
+        onPress={() => supabase.auth.signOut({ scope: 'local' })}
         style={({ pressed }) => [styles.logOutButton, pressed && styles.pressed]}
       >
         <Text style={styles.logOutText}>Log out</Text>

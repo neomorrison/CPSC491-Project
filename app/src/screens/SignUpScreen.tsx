@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -19,6 +20,15 @@ import {
 } from '@expo-google-fonts/inter';
 
 import { supabase } from '../lib/supabase';
+import {
+  emailError,
+  friendlyAuthError,
+  isBadLogin,
+  nameError,
+  passwordRules,
+  passwordsMismatch,
+  signUpIsValid,
+} from '../lib/passwordRules';
 
 type AuthFormProps = {
   mode: 'signup' | 'login';
@@ -26,17 +36,21 @@ type AuthFormProps = {
   onForgotPassword?: () => void;
 };
 
-function getErrorMessage(error: unknown): string {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof error.message === 'string'
-  ) {
-    return error.message;
-  }
-
-  return 'Something went wrong. Please try again.';
+// Shows each password rule with a tick or an empty circle, so it is not only color.
+export function PasswordChecklist({ password }: { password: string }) {
+  return (
+    <View style={styles.rules} accessibilityLabel="Password rules">
+      {passwordRules(password).map((rule) => (
+        <Text
+          key={rule.id}
+          accessibilityLabel={`${rule.label}, ${rule.met ? 'done' : 'not yet'}`}
+          style={[styles.rule, rule.met && styles.ruleMet]}
+        >
+          {rule.met ? '\u2713' : '\u25CB'} {rule.label}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
@@ -51,11 +65,18 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [touched, setTouched] = useState({ name: false, email: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const submitting = useRef(false);
+
+  // so the keyboard's Next key goes to the next field
+  const emailInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   async function submit() {
     if (submitting.current) return;
@@ -66,9 +87,9 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
     const trimmedEmail = email.trim();
     const trimmedName = name.trim();
 
-    if (isSignUp && !trimmedName) {
-      setError('Enter your name.');
-      return;
+    if (isSignUp) {
+      setTouched({ name: true, email: true });
+      if (!signUpIsValid({ name, email, password, confirmation })) return;
     }
 
     if (!trimmedEmail || !password) {
@@ -94,6 +115,7 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
         if (signUpError) throw signUpError;
 
         setPassword('');
+        setConfirmation('');
 
         if (!data.session) {
           setNotice(
@@ -112,12 +134,22 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
         setPassword('');
       }
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
+      setError(friendlyAuthError(caughtError, mode));
+      // A wrong password is the one thing worth retyping, so clear only that.
+      if (!isSignUp && isBadLogin(caughtError)) setPassword('');
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   }
+
+  const nameMessage = isSignUp && touched.name ? nameError(name) : '';
+  const emailMessage = isSignUp && touched.email ? emailError(email) : '';
+  const mismatch = isSignUp && passwordsMismatch(password, confirmation);
+  const canSubmit = isSignUp
+    ? signUpIsValid({ name, email, password, confirmation })
+    : !!email.trim() && !!password;
+  const submitDisabled = busy || !canSubmit;
 
   if (!fontsLoaded && !fontError) {
     return (
@@ -201,22 +233,28 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
                     placeholderTextColor="#B0CADD"
                     value={name}
                     onChangeText={setName}
+                    onBlur={() => setTouched((t) => ({ ...t, name: true }))}
                     editable={!busy}
                     autoCapitalize="words"
                     autoComplete="name"
                     textContentType="name"
                     maxLength={60}
                     returnKeyType="next"
-                    style={styles.input}
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => emailInput.current?.focus()}
+                    style={[styles.input, !!nameMessage && styles.inputError]}
                   />
                 )}
+                {!!nameMessage && <Text style={styles.fieldError}>{nameMessage}</Text>}
 
                 <TextInput
+                  ref={emailInput}
                   accessibilityLabel="Email"
                   placeholder="Enter email"
                   placeholderTextColor="#B0CADD"
                   value={email}
                   onChangeText={setEmail}
+                  onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                   editable={!busy}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -224,10 +262,14 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
                   autoComplete="email"
                   textContentType="emailAddress"
                   returnKeyType="next"
-                  style={styles.input}
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => passwordInput.current?.focus()}
+                  style={[styles.input, !!emailMessage && styles.inputError]}
                 />
+                {!!emailMessage && <Text style={styles.fieldError}>{emailMessage}</Text>}
 
                 <TextInput
+                  ref={passwordInput}
                   accessibilityLabel="Password"
                   placeholder={
                     isSignUp ? 'Create a password' : 'Enter password'
@@ -241,10 +283,43 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   textContentType={isSignUp ? 'newPassword' : 'password'}
                   secureTextEntry
-                  returnKeyType="go"
-                  onSubmitEditing={() => void submit()}
+                  returnKeyType={isSignUp ? 'next' : 'go'}
+                  blurOnSubmit={!isSignUp}
+                  onSubmitEditing={() => {
+                    if (isSignUp) confirmInput.current?.focus();
+                    else void submit();
+                  }}
                   style={styles.input}
                 />
+
+                {isSignUp && <PasswordChecklist password={password} />}
+
+                {isSignUp && (
+                  <>
+                    <TextInput
+                      ref={confirmInput}
+                      accessibilityLabel="Confirm password"
+                      placeholder="Confirm password"
+                      placeholderTextColor="#B0CADD"
+                      value={confirmation}
+                      onChangeText={setConfirmation}
+                      editable={!busy}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      secureTextEntry
+                      returnKeyType="go"
+                      onSubmitEditing={() => void submit()}
+                      style={[styles.input, mismatch && styles.inputError]}
+                    />
+                    {mismatch && (
+                      <Text accessibilityLiveRegion="polite" style={styles.fieldError}>
+                        Passwords don't match.
+                      </Text>
+                    )}
+                  </>
+                )}
               </View>
 
               {!isSignUp && onForgotPassword && (
@@ -278,12 +353,13 @@ export function AuthForm({ mode, onSwitch, onForgotPassword }: AuthFormProps) {
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: busy, busy }}
-                disabled={busy}
+                accessibilityState={{ disabled: submitDisabled, busy }}
+                disabled={submitDisabled}
                 onPress={() => void submit()}
                 style={({ pressed }) => [
                   styles.submitButton,
                   (pressed || busy) && styles.pressed,
+                  !busy && !canSubmit && styles.disabled,
                 ]}
               >
                 {busy ? (
@@ -377,7 +453,8 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   topLink: {
-    paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
     marginTop: 54,
   },
   topLinkText: {
@@ -417,7 +494,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 40,
     backgroundColor: '#FFFFFF',
     paddingTop: 32,
-    paddingHorizontal: 32,
+    paddingHorizontal: 24,
     paddingBottom: 48,
   },
   heading: {
@@ -456,7 +533,8 @@ const styles = StyleSheet.create({
   forgotButton: {
     alignSelf: 'flex-end',
     marginTop: 8,
-    paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   forgotText: {
     fontFamily: 'Inter_600SemiBold',
@@ -484,10 +562,39 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
+  disabled: {
+    opacity: 0.45,
+  },
+  inputError: {
+    borderColor: '#B42318',
+  },
+  fieldError: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#B42318',
+    marginTop: -4,
+    marginLeft: 6,
+  },
+  rules: {
+    gap: 4,
+    paddingHorizontal: 6,
+  },
+  rule: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#5F7676',
+  },
+  ruleMet: {
+    fontFamily: 'Inter_600SemiBold',
+    color: '#006868',
+  },
   bottomLink: {
     alignSelf: 'center',
     marginTop: 34,
-    paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   bottomLinkText: {
     fontFamily: 'Inter_600SemiBold',

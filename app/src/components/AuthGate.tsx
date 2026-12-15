@@ -5,6 +5,8 @@ import {
   ActivityIndicator,
   AppState,
   Platform,
+  SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -14,6 +16,9 @@ import { supabase } from '../lib/supabase';
 import WelcomeScreen from '../screens/WelcomeScreen';
 import LoginScreen from '../screens/LoginScreen';
 import PasswordScreen from '../screens/PasswordScreen';
+
+// Keeps the reset password screen below the iPhone clock and notch, the same as App.tsx
+const Shell = Platform.OS === 'ios' ? SafeAreaView : View;
 
 /**
  * Controls access to the signed-in app.
@@ -121,14 +126,14 @@ export default function AuthGate({
 
   if (screen === 'recover') {
   return (
-    <View style={styles.recoveryPage}>
+    <Shell style={styles.recoveryPage}>
       <View style={styles.recoveryFrame}>
         <PasswordScreen
           initialMode="recover"
           onBack={() => setScreen('login')}
         />
       </View>
-    </View>
+    </Shell>
   );
 }
 
@@ -187,6 +192,7 @@ recoveryPage: {
   flex: 1,
   alignItems: 'center',
   backgroundColor: '#D4E7E7',
+  paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
 },
 recoveryFrame: {
   flex: 1,

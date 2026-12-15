@@ -17,7 +17,7 @@ export const FRAMES = [
   {
     id: 'flare',
     name: 'Flare',
-    description: '12 day streak reward',
+    description: 'Level 5 reward',
     colors: ['#FF0000', '#FFAA75'],
   },
   {

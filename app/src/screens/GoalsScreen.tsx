@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { changeGoalTarget, createGoal, fetchGoals, GOAL_TYPES, removeGoal } from '../lib/goals';
-import type { Goal, GoalType } from '../lib/goals';
+import {
+  changeGoalTarget,
+  completedTabGoals,
+  createGoal,
+  deleteGoal,
+  fetchCompletedGoals,
+  fetchGoals,
+  goalDoneLabel,
+  GOAL_TYPES,
+  isGoalDone,
+  removeGoal,
+  starterGoals,
+} from '../lib/goals';
+import type { Goal, GoalType, StarterGoal } from '../lib/goals';
 import { fetchArchivedGoals } from '../lib/archivedGoals';
 import type { ArchivedGoal } from '../lib/archivedGoals';
 import { errorMessage } from '../lib/challenges';
@@ -19,8 +31,12 @@ function blankTargets(): Record<GoalType, string> {
   };
 }
 type Tab = 'Active' | 'Completed' | 'Archived';
-export default function GoalsScreen({ onBack }: { onBack: () => void }) {
-  const [goals, setGoals] = useState<Goal[]>([]);
+export default function GoalsScreen({ onBack, onChanged }: {
+  onBack: () => void;
+  onChanged: () => void; // a goal was made, changed or archived, so Home has to reload
+}) {
+  const [goals, setGoals] = useState<Goal[]>([]); // active ones only
+  const [finished, setFinished] = useState<Goal[]>([]);
   const [archived, setArchived] = useState<ArchivedGoal[]>([]);
   const [tab, setTab] = useState<Tab>('Active');
   const [loading, setLoading] = useState(true);
@@ -34,10 +50,11 @@ const [targets, setTargets] =
   useState<Record<GoalType, string>>(blankTargets);
   const [name, setName] = useState('');
   const [archiveId, setArchiveId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const pending = useRef(false);
   useEffect(() => {
     let active = true; setLoading(true); setError('');
-    Promise.all([fetchGoals(), fetchArchivedGoals()]).then(([g, a]) => { if (active) { setGoals(g); setArchived(a); } }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
+    Promise.all([fetchGoals(), fetchCompletedGoals(), fetchArchivedGoals()]).then(([g, f, a]) => { if (active) { setGoals(g); setFinished(f); setArchived(a); } }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision]);
   function openForm(goal?: Goal) {
@@ -53,6 +70,15 @@ const [targets, setTargets] =
   setName(goal?.name ?? '');
   setError('');
   setFormOpen(true);
+}
+
+// Tapping a suggestion fills its input, tapping it again clears it.
+function toggleStarter(item: StarterGoal) {
+  setError('');
+  setTargets(previous => ({
+    ...previous,
+    [item.type]: previous[item.type] === String(item.target) ? '' : String(item.target),
+  }));
 }
 
 async function save() {
@@ -133,7 +159,13 @@ async function save() {
     setFormOpen(false);
     setTab('Active');
     setRevision(value => value + 1);
+    onChanged();
   } catch (caught) {
+    if (savedCount) {
+      // Some were saved, so stop suggesting those types.
+      fetchGoals().then(setGoals).catch(() => {});
+      onChanged();
+    }
     setError(
       savedCount
         ? `${savedCount} goal(s) saved. ` +
@@ -148,12 +180,24 @@ async function save() {
   async function archive(id: string) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
-    try { await removeGoal(id); setArchiveId(null); setRevision(v => v + 1); } catch (e) { setError(errorMessage(e)); } finally { pending.current = false; setBusy(false); }
+    try { await removeGoal(id); setArchiveId(null); setRevision(v => v + 1); onChanged(); } catch (e) { setError(errorMessage(e)); } finally { pending.current = false; setBusy(false); }
   }
-  // Completed is derived from saved progress. Weekly goals return to Active
-  // when the backend starts the next week; no XP is granted in this screen.
-  const isDone = (goal: Goal) => goal.doneThisWeek || goal.progress >= goal.target;
-  const visible = goals.filter(goal => tab === 'Completed' ? isDone(goal) : !isDone(goal));
+  async function deleteArchived(id: string) {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError('');
+    try { await deleteGoal(id); setDeleteId(null); setRevision(v => v + 1); } catch (e) { setError(errorMessage(e)); } finally { pending.current = false; setBusy(false); }
+  }
+  function openTab(next: Tab) {
+    setTab(next);
+    setArchiveId(null);
+    setDeleteId(null);
+  }
+  // Weekly goals go back to Active when the next week starts. Milestones the backend
+  // finished stay in Completed. No XP is granted in this screen.
+  const visible = tab === 'Completed'
+    ? completedTabGoals(goals, finished)
+    : goals.filter(goal => !isGoalDone(goal));
+  const suggestions = starterGoals(goals);
   if (formOpen) {
   return (
     <Page
@@ -175,6 +219,34 @@ async function save() {
         <Text style={ui.body}>
           Fill in the goals you want. Leave the others blank.
         </Text>
+
+        {!editing && suggestions.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <Text style={styles.suggestHint}>
+              Not sure where to start? Tap one to fill it in.
+            </Text>
+            <View style={styles.suggestions}>
+              {suggestions.map(item => {
+                const selected = targets[item.type] === String(item.target);
+                return (
+                  <Pressable
+                    key={item.type}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Suggested goal: ${item.label}`}
+                    accessibilityState={{ selected, disabled: busy }}
+                    disabled={busy}
+                    onPress={() => toggleStarter(item)}
+                    style={[styles.choice, selected && styles.selected]}
+                  >
+                    <Text style={[styles.choiceText, selected && styles.selectedText]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         {/* Each goal type has its own numeric input. */}
         {GOAL_TYPES
@@ -253,12 +325,16 @@ async function save() {
   eyebrow="What you’re building" 
   onBack={onBack}>
     <LinearGradient colors={['#FFAA75', '#F3A7EF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.tabs}>
-      {(['Active', 'Completed', 'Archived'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === tab }} onPress={() => setTab(item)} style={[styles.tab, item === tab && styles.activeTab]}><Text style={ui.body}>{item}</Text></Pressable>)}
+      {(['Active', 'Completed', 'Archived'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === tab }} onPress={() => openTab(item)} style={[styles.tab, item === tab && styles.activeTab]}><Text style={ui.body}>{item}</Text></Pressable>)}
     </LinearGradient>
     {!!error && <><Text accessibilityRole="alert" style={ui.error}>{error}</Text><Action title="Retry" disabled={busy || loading} onPress={() => setRevision(v => v + 1)} /></>}
     {loading ? <ActivityIndicator color="#006868" /> : tab === 'Archived' ? <>
       {!archived.length && <View style={ui.card}><Text style={ui.body}>No archived goals yet.</Text></View>}
-      {archived.map(goal => <View key={goal.id} style={ui.card}><Text style={ui.name}>{goal.name || goal.label}</Text><Text style={ui.body}>Target: {goal.target} · {goal.label}</Text><Text style={ui.body}>Archived</Text></View>)}
+      {archived.map(goal => <View key={goal.id} style={ui.card}><Text style={ui.name}>{goal.name || goal.label}</Text><Text style={ui.body}>Target: {goal.target} · {goal.label}</Text><Text style={ui.body}>Archived</Text>
+        {deleteId === goal.id
+          ? <View style={{ gap: 8 }}><Text style={ui.body}>Delete this goal for good? You can't get it back, but the XP you earned from it stays.</Text><Action title="Delete for good" danger disabled={busy} onPress={() => { void deleteArchived(goal.id); }} /><Action title="Keep goal" disabled={busy} onPress={() => setDeleteId(null)} /></View>
+          : <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${goal.name || goal.label}`} disabled={busy} onPress={() => setDeleteId(goal.id)} style={[styles.textAction, styles.deleteAction]}><Text style={[styles.actionText, styles.deleteText]}>Delete</Text></Pressable>}
+      </View>)}
     </> : <>
       {!visible.length && <View style={ui.card}><Text style={ui.body}>{tab === 'Completed' ? 'Completed goals will appear here.' : 'Create a goal to get started.'}</Text></View>}
       {visible.map(goal => {
@@ -267,8 +343,8 @@ async function save() {
           <Text style={ui.name}>{goal.name || goal.label}</Text>
           <View style={[ui.row, { justifyContent: 'space-between' }]}><Text style={ui.body}>{goal.progress} of {goal.target}{goal.weekly ? ' this week' : ''}</Text><Text style={ui.body}>{percent}%</Text></View>
           <View accessibilityRole="progressbar" accessibilityLabel={goal.name || goal.label} accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.track}><View style={[styles.fill, { width: `${percent}%` }]} /></View>
-          {isDone(goal) && <Text style={ui.body}>{goal.weekly ? 'Completed this week' : 'Completed'}</Text>}
-          <View style={ui.row}><Pressable accessibilityRole="button" disabled={busy} onPress={() => openForm(goal)} style={styles.textAction}><Text style={styles.actionText}>Edit target</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={() => setArchiveId(goal.id)} style={styles.textAction}><Text style={styles.actionText}>Archive</Text></Pressable></View>
+          {isGoalDone(goal) && <Text style={styles.doneText}>{goalDoneLabel(goal)}</Text>}
+          <View style={ui.row}>{!goal.finished && <Pressable accessibilityRole="button" disabled={busy} onPress={() => openForm(goal)} style={styles.textAction}><Text style={styles.actionText}>Edit target</Text></Pressable>}<Pressable accessibilityRole="button" disabled={busy} onPress={() => setArchiveId(goal.id)} style={styles.textAction}><Text style={styles.actionText}>Archive</Text></Pressable></View>
           {archiveId === goal.id && <View style={{ gap: 8 }}><Text style={ui.body}>Archive this goal? Its saved XP history is preserved.</Text><Action title="Confirm archive" disabled={busy} onPress={() => { void archive(goal.id); }} /><Action title="Cancel" disabled={busy} onPress={() => setArchiveId(null)} /></View>}
         </View>;
       })}
@@ -276,4 +352,4 @@ async function save() {
     <Action title="New goal" disabled={busy || loading} onPress={() => openForm()} />
   </Page>;
 }
-const styles = StyleSheet.create({ tabs: { flexDirection: 'row', borderRadius: 22, padding: 3, gap: 3 }, tab: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 20 }, activeTab: { backgroundColor: '#FFFFFF' }, choice: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FFFFFF' }, selected: { backgroundColor: '#FF72BE', borderWidth: 1, borderColor: '#B9337C' }, track: { height: 8, borderRadius: 4, backgroundColor: '#D9D9D9', overflow: 'hidden' }, fill: { height: '100%', borderRadius: 4, backgroundColor: '#B5F329' }, textAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }, actionText: { color: '#006868', fontFamily: 'Inter_600SemiBold', fontSize: 12 } });
+const styles = StyleSheet.create({ tabs: { flexDirection: 'row', borderRadius: 22, padding: 3, gap: 3 }, tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 20 }, activeTab: { backgroundColor: '#FFFFFF' }, suggestHint: { color: '#494949', fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 18 }, suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, choice: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FFFFFF' }, selected: { backgroundColor: '#006868' }, choiceText: { color: '#006868', fontFamily: 'Inter_600SemiBold', fontSize: 12 }, selectedText: { color: '#FFFFFF' }, doneText: { color: '#006868', fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 18 }, track: { height: 8, borderRadius: 4, backgroundColor: '#D9D9D9', overflow: 'hidden' }, fill: { height: '100%', borderRadius: 4, backgroundColor: '#B5F329' }, textAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }, actionText: { color: '#006868', fontFamily: 'Inter_600SemiBold', fontSize: 12 }, deleteAction: { alignSelf: 'flex-start' }, deleteText: { color: '#B42318' } });

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { MedalRule, MedalWorkout, StreakInfo } from './medalProgress';
 
 export type Challenge = {
   id: string;
@@ -30,6 +31,7 @@ export type Medal = {
   description: string;
   category: 'medal' | 'challenge';
   xp_reward: number; 
+  rule?: MedalRule; // what unlocks it, used for the progress hint
 };
 
 export type EarnedMedal = {
@@ -86,7 +88,7 @@ export async function fetchChallenges(): Promise<ChallengeData> {
 
     supabase
       .from('achievements')
-      .select('id, name, description, category, xp_reward')
+      .select('id, name, description, category, xp_reward, rule')
       .order('name'),
 
     supabase
@@ -106,6 +108,55 @@ export async function fetchChallenges(): Promise<ChallengeData> {
     enrollments: enrollments.data as Enrollment[],
     medals: medals.data as Medal[],
     earnedMedals: earned.data as EarnedMedal[],
+  };
+}
+
+export type MedalStats = {
+  workouts: MedalWorkout[];
+  streak: StreakInfo;
+};
+
+// What the progress hints on the medals are counted from. It's the same workouts query the
+// backend uses when it checks for new medals, so both see the same history.
+export async function fetchMedalStats(): Promise<MedalStats> {
+  const id = await userId();
+
+  const [workouts, streak, profile] = await Promise.all([
+    supabase
+      .from('workouts')
+      .select('type, outdoor, workout_date, started_at')
+      .eq('user_id', id)
+      .order('workout_date'),
+
+    supabase
+      .from('streaks')
+      .select('current_streak, best_streak')
+      .eq('user_id', id)
+      .maybeSingle(),
+
+    supabase
+      .from('profiles')
+      .select('planned_days')
+      .eq('id', id)
+      .single(),
+  ]);
+
+  if (workouts.error) throw workouts.error;
+  if (streak.error) throw streak.error;
+  if (profile.error) throw profile.error;
+
+  return {
+    workouts: (workouts.data ?? []).map(row => ({
+      date: row.workout_date,
+      type: row.type,
+      outdoor: row.outdoor,
+      startedAt: row.started_at,
+    })),
+    streak: {
+      current: streak.data?.current_streak ?? 0,
+      best: streak.data?.best_streak ?? 0,
+      plannedDays: profile.data?.planned_days?.length ?? 0,
+    },
   };
 }
 

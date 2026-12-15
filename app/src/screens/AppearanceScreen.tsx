@@ -9,6 +9,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { Action } from '../components/AccountUI';
 import ProfileCard from '../components/ProfileCard';
 import {
   fetchAppearance,
@@ -36,6 +37,7 @@ type Props = {
   displayName: string;
   onBack: () => void;
   onThemeSaved: (theme: string) => void;
+  initialTab?: Tab;
 };
 
 type Tab = 'Themes' | 'Avatars' | 'Frames';
@@ -74,10 +76,11 @@ export default function AppearanceScreen({
   displayName,
   onBack,
   onThemeSaved,
+  initialTab = 'Themes',
 }: Props) {
   const [data, setData] = useState<AppearanceData | null>(null);
   const [selected, setSelected] = useState<ThemeId>('default');
-  const [tab, setTab] = useState<Tab>('Themes');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -200,7 +203,9 @@ if (
         disabled={saving}
         style={styles.backButton}
       >
-        <Text style={styles.backText}>← Profile</Text>
+        <Text style={styles.backText}>
+          {hasChanges ? '← Back without saving' : '← Profile'}
+        </Text>
       </Pressable>
 
       <View style={styles.heading}>
@@ -482,6 +487,15 @@ if (
     })}
               </View>
             </>
+          )}
+
+          {/* the preview card with the other Save look can be scrolled off on a small phone */}
+          {hasChanges && (
+            <Action
+              title={saving ? 'Saving…' : 'Save look'}
+              disabled={saving}
+              onPress={() => void saveLook()}
+            />
           )}
         </View>
       </>

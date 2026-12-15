@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Action, ui } from '../components/AccountUI';
 import { supabase } from '../lib/supabase';
+import { passwordIsValid, passwordsMismatch } from '../lib/passwordRules';
+import { PasswordChecklist } from './SignUpScreen';
 
 type Props = {
   initialMode: 'change' | 'recover';
@@ -59,8 +61,8 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
   }
 
   async function savePassword() {
-    if (!password || password !== confirmation) {
-      throw new Error('Enter a new password and make sure both fields match.');
+    if (!passwordIsValid(password) || password !== confirmation) {
+      throw new Error('Choose a password that meets the rules and matches in both fields.');
     }
 
     if (mode === 'change') {
@@ -104,6 +106,11 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
 
   const recovering = mode === 'recover';
   const waitingForEmail = recovering && !sentTo;
+  const mismatch = passwordsMismatch(password, confirmation);
+  const readyToSave =
+    passwordIsValid(password) &&
+    password === confirmation &&
+    (recovering ? verified || !!code.trim() : !!currentPassword);
   const title = recovering
     ? waitingForEmail ? 'Forgot Password' : 'Reset Password'
     : 'Change Password';
@@ -111,6 +118,8 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      // inside Settings the screen around this one already moves for the keyboard
+      automaticallyAdjustKeyboardInsets={initialMode === 'recover'}
       contentContainerStyle={{ padding: 16, gap: 14 }}
     >
       <Text style={ui.title}>{title}</Text>
@@ -185,6 +194,7 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
               secureTextEntry
               autoComplete="new-password"
             />
+            <PasswordChecklist password={password} />
             <TextInput
               style={ui.input}
               accessibilityLabel="Confirm new password"
@@ -194,7 +204,14 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
               editable={!busy}
               secureTextEntry
               autoComplete="new-password"
+              returnKeyType="go"
+              onSubmitEditing={() => { if (readyToSave) void run(savePassword); }}
             />
+            {mismatch && (
+              <Text accessibilityLiveRegion="polite" style={ui.error}>
+                Passwords don't match.
+              </Text>
+            )}
           </>
         )}
 
@@ -213,7 +230,7 @@ export default function PasswordScreen({ initialMode, onBack }: Props) {
           <>
             <Action
               title={busy ? 'Please wait…' : waitingForEmail ? 'Send reset code' : 'Save password'}
-              disabled={busy}
+              disabled={busy || (!waitingForEmail && !readyToSave)}
               onPress={() => { void run(waitingForEmail ? sendCode : savePassword); }}
             />
             {!recovering && (
