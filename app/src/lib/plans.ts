@@ -115,31 +115,12 @@ function toDateKey(date: Date): string {
   ].join('-');
 }
 
-// Prefer today's recurring workout. A blank day can use the active weekly plan.
+// A plan the user accepted for this week comes first, because it's only for this week.
+// Days it doesn't cover use the weekly routine from the Workout Plan screen.
 export async function fetchTodaysPlan(): Promise<TodaysPlan | undefined> {
   const userId = await getWorkoutPlanUserId();
   const today = new Date();
   const todayKey = DAY_KEYS[today.getDay()];
-  const labels = await readWorkoutLabels(userId);
-  const manualDay = WORKOUT_PLAN_DAYS.find(day => day === todayKey);
-  const entry = manualDay ? labels[manualDay] : undefined;
-
-  if (manualDay && entry) {
-    // An explicit Rest Day takes priority over the weekly plan.
-    if (isWorkoutRestDay(entry.name)) return undefined;
-
-    const trainingDays = WORKOUT_PLAN_DAYS.filter(
-      day => !isWorkoutRestDay(labels[day]?.name)
-    );
-
-    return {
-      name: entry.name,
-      day: trainingDays.indexOf(manualDay) + 1,
-      totalDays: trainingDays.length,
-      minutes: entry.minutes,
-      details: null,
-    };
-  }
 
   const monday = new Date(today);
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
@@ -159,14 +140,32 @@ export async function fetchTodaysPlan(): Promise<TodaysPlan | undefined> {
     (a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day)
   );
   const index = items.findIndex(item => item.day === todayKey);
-  if (index === -1) return undefined;
 
-  const item = items[index];
+  if (index !== -1) {
+    const item = items[index];
+    return {
+      name: TYPE_NAMES[item.workout_type] ?? 'Workout',
+      day: index + 1,
+      totalDays: items.length,
+      minutes: item.minutes,
+      details: item.details,
+    };
+  }
+
+  const labels = await readWorkoutLabels(userId);
+  const routineDay = WORKOUT_PLAN_DAYS.find(day => day === todayKey);
+  const entry = routineDay ? labels[routineDay] : undefined;
+  if (!routineDay || !entry || isWorkoutRestDay(entry.name)) return undefined;
+
+  const trainingDays = WORKOUT_PLAN_DAYS.filter(
+    day => !isWorkoutRestDay(labels[day]?.name)
+  );
+
   return {
-    name: TYPE_NAMES[item.workout_type] ?? 'Workout',
-    day: index + 1,
-    totalDays: items.length,
-    minutes: item.minutes,
-    details: item.details,
+    name: entry.name,
+    day: trainingDays.indexOf(routineDay) + 1,
+    totalDays: trainingDays.length,
+    minutes: entry.minutes,
+    details: null,
   };
 }

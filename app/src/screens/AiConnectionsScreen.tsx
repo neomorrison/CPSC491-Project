@@ -16,7 +16,7 @@ const WORKOUT_PLAN_PROMPT =
   'the plan as a suggestion for me to review in Ascend.';
 
 
-export default function AiConnectionsScreen({ onBack }: { onBack: () => void }) {
+export default function AiConnectionsScreen({ onBack, onPlanAccepted }: { onBack: () => void; onPlanAccepted: () => void }) {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [plans, setPlans] = useState<SuggestedPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +61,7 @@ export default function AiConnectionsScreen({ onBack }: { onBack: () => void }) 
     pending.current = true; setBusy(true); setError(''); setNotice('');
     try { await (accept ? acceptPlan(id) : dismissPlan(id)); 
       setPlans(p => p.filter(item => item.id !== id)); 
+      if (accept) onPlanAccepted(); // so Today's Workout on Home shows the new plan
       setNotice(accept ? 'Plan accepted.' : 'Suggestion dismissed.'); } catch (e) { 
         setError(errorMessage(e)); } finally { pending.current = false; setBusy(false); }
   }

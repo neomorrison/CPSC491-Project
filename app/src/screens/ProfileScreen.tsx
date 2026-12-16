@@ -282,6 +282,7 @@ if (profileSection === 'Goals') {
 if (profileSection === 'AI connections') {
   return (
     <AiConnectionsScreen
+      onPlanAccepted={onWorkoutPlanSaved}
       onBack={() =>
         setProfileSection(
           aiReturnToSettings ? 'Settings' : null
